@@ -1,0 +1,14 @@
+{
+  "name": "meeting-agent",
+  "owner": {
+    "name": "sapharo"
+  },
+  "plugins": [
+    {
+      "name": "meeting-agent",
+      "source": "./",
+      "description": "QA meeting agent"
+    }
+  ],
+  "description": "QA meeting agent plugin"
+}

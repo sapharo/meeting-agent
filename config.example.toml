@@ -1,0 +1,6 @@
+# config.toml kimi kopyalayın və --config config.toml ilə ötürün
+claude_timeout_sec = 600
+max_retries = 1
+allowed_tools = ["Read", "Edit", "Write", "Glob", "Grep"]
+# Hər tapşırıqdan sonra işə salınan test əmri (boş = işə salınmır)
+test_command = ""

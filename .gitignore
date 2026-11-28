@@ -1,3 +1,4 @@
-﻿agent_log_*.txt
+logs/
 transkriptlər/
-*.txt
+config.toml
+__pycache__/
