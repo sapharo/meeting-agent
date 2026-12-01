@@ -64,9 +64,27 @@ def main():
         Path(f"test_{n}.py").write_text(f"# {n}\n", encoding="utf-8")
         reply(f"test_{n}.py yazıldı")
     elif mode == "write_prompt":
+        # Repo-dan kənara yazılır: icra olunan repo-da dəyişiklik yaranmasın
         n = counter()
-        Path(f"prompt_{n}.txt").write_text(prompt, encoding="utf-8")
+        Path(os.environ["FAKE_STATE"]).with_name(f"prompt_{n}.txt").write_text(prompt, encoding="utf-8")
         reply("ok")
+    elif mode == "extract_cwd":
+        # Extraction hansı qovluqda və hansı fayllarla işə salınıb
+        cwd = Path.cwd()
+        info = {"cwd": str(cwd), "files": sorted(p.name for p in cwd.iterdir())}
+        Path(os.environ["FAKE_STATE"]).write_text(json.dumps(info), encoding="utf-8")
+        reply(json.dumps(TASKS, ensure_ascii=False))
+    elif mode == "write_paths":
+        # FAKE_PATHS: "|" ilə ayrılmış nisbi yollar
+        for rel in os.environ["FAKE_PATHS"].split("|"):
+            p = Path(rel)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text("# agent\n", encoding="utf-8")
+        reply("yazıldı")
+    elif mode == "delete_paths":
+        for rel in os.environ["FAKE_PATHS"].split("|"):
+            Path(rel).unlink()
+        reply("silindi")
     elif mode == "write_then_fail_first":
         n = counter()
         Path(f"test_{n}.py").write_text("x\n", encoding="utf-8")

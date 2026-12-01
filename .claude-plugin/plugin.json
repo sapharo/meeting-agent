@@ -1,6 +1,6 @@
 {
   "name": "meeting-agent",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "QA meeting agent: görüş transkriptindən QA tapşırıqlarını çıxarır və təsdiqdən sonra təhlükəsiz icra edir",
   "author": {
     "name": "sapharo"

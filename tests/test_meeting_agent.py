@@ -1,6 +1,6 @@
 """meeting_agent.py üçün regression testləri.
 
-İşə salmaq:  py -m unittest discover -s tests -v
+İşə salmaq:  python -m unittest discover -s tests -v   (Windows-da `py` da olar)
 Real Claude çağırılmır: saxta `claude` (tests/fake_claude.py) istifadə olunur.
 """
 
@@ -11,6 +11,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -21,6 +22,7 @@ import meeting_agent as ma  # noqa: E402
 
 FAKE = Path(__file__).resolve().parent / "fake_claude.py"
 KW = ma.DEFAULT_CONFIG["dangerous_patterns"]
+ALLOWED = ma.DEFAULT_CONFIG["allowed_paths"]
 
 
 def make_launcher(folder: Path) -> str:
@@ -200,16 +202,89 @@ class TestPrompts(unittest.TestCase):
 
     def test_execute_prompt_with_braces(self):
         # köhnə .format() burada KeyError verirdi
-        p = ma.build_execute_prompt("API {id} cavabını yoxla", [])
+        p = ma.build_execute_prompt("API {id} cavabını yoxla", [], ["tests/**"])
         self.assertIn("Tapşırıq: API {id} cavabını yoxla", p)
         self.assertNotIn("{other_tasks}", p)
+        self.assertNotIn("{allowed_paths}", p)
         self.assertNotIn("AYRICA icra olunacaq", p)
 
     def test_execute_prompt_lists_others(self):
-        p = ma.build_execute_prompt("A", ["B", "C"])
+        p = ma.build_execute_prompt("A", ["B", "C"], ["tests/**"])
         self.assertIn("* B", p)
         self.assertIn("* C", p)
         self.assertIn("AYRICA icra olunacaq", p)
+
+    def test_execute_prompt_lists_allowed_paths(self):
+        p = ma.build_execute_prompt("A", [], ["tests/**", "**/*.spec"])
+        self.assertIn("tests/**, **/*.spec", p)
+
+    def test_placeholder_inside_value_not_replaced(self):
+        # başqa tapşırığın mətnindəki "{task}" cari tapşırıqla əvəz olunmamalıdır
+        p = ma.build_execute_prompt("A", ["{task} mətni"], ["tests/**"])
+        self.assertIn("* {task} mətni", p)
+        self.assertIn("Tapşırıq: A", p)
+        q = ma.build_extract_prompt("{transcript} və {task}")
+        self.assertIn("{transcript} və {task}", q)
+
+
+class TestPathPolicy(unittest.TestCase):
+    def test_glob(self):
+        cases = [
+            ("tests/**", "tests/a.py", True),
+            ("tests/**", "tests/x/y/a.py", True),
+            ("tests/**", "src/tests/a.py", False),
+            ("**/tests/**", "src/tests/a.py", True),
+            ("**/test_*.py", "test_a.py", True),
+            ("**/test_*.py", "pkg/test_a.py", True),
+            ("**/test_*.py", "pkg/test_a.pyc", False),
+            ("*.py", "a/b.py", False),  # * qovluq sərhədini keçmir
+            ("**/.env*", ".env", True),
+            ("**/.env*", "a/.env.local", True),
+            ("tests\\**", "tests/a.py", True),  # Windows ayırıcısı
+            ("**/Tests/**", "tests/a.py", True),  # hərf fərqi
+            ("a?c.py", "abc.py", True),
+            ("a?c.py", "a/c.py", False),
+            ("a.b", "axb", False),  # nöqtə hərfi mənada
+        ]
+        for pattern, path, expected in cases:
+            with self.subTest(pattern=pattern, path=path):
+                self.assertIs(ma.glob_regex(pattern).fullmatch(path) is not None, expected)
+
+    def test_violations_with_defaults(self):
+        cases = {
+            ("??", "tests/test_login.py"): None,
+            (" M", "tests/api/test_x.py"): None,
+            ("??", "src/test/java/LoginTest.java"): None,
+            ("??", "specs/login.spec"): None,
+            ("??", "e2e/login.spec.ts"): None,
+            ("??", "pkg/order_test.go"): None,
+            ("??", "test_root.py"): None,
+            ("??", "src/app.py"): "allowed_paths",
+            (" M", "README.md"): "allowed_paths",
+            ("??", "package.json"): "allowed_paths",
+            (" D", "tests/test_old.py"): "silinib",
+            ("??", "tests/.env"): "qadağan",
+            ("??", "tests/CLAUDE.md"): "qadağan",
+            ("??", "tests/.claude/settings.json"): "qadağan",
+            ("??", ".github/workflows/test.yml"): "qadağan",
+            ("??", "tests/.github/x.yml"): "qadağan",
+            ("??", "tests/.gitignore"): "qadağan",
+            ("??", ".vscode/tasks.json"): "qadağan",
+            ("??", "tests/.husky/pre-commit"): "qadağan",
+            ("!!", "tests/debug.log"): "gitignore",
+        }
+        for change, expected in cases.items():
+            with self.subTest(change=change):
+                problems = ma.path_violations([change], ALLOWED)
+                if expected is None:
+                    self.assertEqual(problems, [])
+                else:
+                    self.assertEqual(len(problems), 1)
+                    self.assertIn(expected, problems[0])
+
+    def test_forbidden_wins_over_custom_allowed(self):
+        self.assertEqual(len(ma.path_violations([("??", ".claude/x.json")], ["**"])), 1)
+        self.assertEqual(ma.path_violations([("??", "src/a.py")], ["**"]), [])
 
 
 class TestCommitSubject(unittest.TestCase):
@@ -274,6 +349,10 @@ class TestLoadConfig(TempDirCase):
             "bad toml": "max_retries = ",
             "old key name": 'dangerous_keywords = ["prod"]',
             "bad regex": 'dangerous_patterns = ["(prod"]',
+            "empty allowed_paths": "allowed_paths = []",
+            "setup without tests": 'setup_command = "npm ci"',
+            "zero setup timeout": "setup_timeout_sec = 0",
+            "blank allowed path": 'allowed_paths = ["tests/**", " "]',
         }
         for name, text in cases.items():
             with self.subTest(name), self.assertRaises(ma.ConfigError):
@@ -282,6 +361,39 @@ class TestLoadConfig(TempDirCase):
     def test_missing_file(self):
         with self.assertRaises(ma.ConfigError):
             ma.load_config(str(self.tmp / "yoxdur.toml"))
+
+    def test_example_file_is_valid(self):
+        # config.example.toml default dəyərlərlə üst-üstə düşür
+        self.assertEqual(ma.load_config(str(ROOT / "config.example.toml")), ma.DEFAULT_CONFIG)
+
+    def test_custom_allowed_paths(self):
+        cfg = ma.load_config(self.write('allowed_paths = ["qa/**"]\n'))
+        self.assertEqual(cfg["allowed_paths"], ["qa/**"])
+
+
+class TestFindClaude(TempDirCase):
+    def test_newest_extension_by_version_number(self):
+        ext = self.tmp / ".vscode" / "extensions"
+        for version in ["2.1.9", "2.1.10", "2.0.99"]:
+            folder = ext / f"anthropic.claude-code-{version}-win32-x64" / "resources" / "native-binary"
+            folder.mkdir(parents=True)
+            (folder / "claude.exe").write_text("", encoding="utf-8")
+        with mock.patch.object(ma.shutil, "which", return_value=None), \
+             mock.patch.object(ma.Path, "home", return_value=self.tmp):
+            found = ma.find_claude()
+        self.assertIn("claude-code-2.1.10-", found)
+
+    def test_cli_on_path_preferred(self):
+        with mock.patch.object(ma.shutil, "which", return_value="claude-cli"):
+            self.assertEqual(ma.find_claude(), "claude-cli")
+
+
+class TestLogger(TempDirCase):
+    def test_default_root_is_script_folder(self):
+        # cari qovluqdan asılı deyil: log-lar həmişə skriptin yanındakı logs/ qovluğuna yazılır
+        self.assertEqual(ma.LOG_ROOT, ROOT)
+        with mock.patch.object(ma, "LOG_ROOT", self.tmp):
+            self.assertEqual(ma.Logger("x").path, self.tmp / "logs" / "agent_x.jsonl")
 
 
 class TestReadTranscript(TempDirCase):
@@ -350,6 +462,118 @@ class TestCheckRepo(TempDirCase):
         self.assertEqual(ma.unique_branch(repo, "agent/y"), "agent/y")
 
 
+class TestChangedPaths(TempDirCase):
+    def test_all_kinds(self):
+        repo = Path(make_repo(self.tmp / "r"))
+        (repo / ".gitignore").write_text("*.log\n", encoding="utf-8")
+        (repo / "old.txt").write_text("x\n", encoding="utf-8")
+        sh(repo, "add", "-A")
+        sh(repo, "commit", "-q", "-m", "setup")
+
+        (repo / "README.md").write_text("dəyişdi\n", encoding="utf-8")
+        (repo / "old.txt").unlink()
+        (repo / "tests" / "ə b").mkdir(parents=True)
+        (repo / "tests" / "ə b" / "test x.py").write_text("x\n", encoding="utf-8")
+        (repo / "tests" / "debug.log").write_text("x\n", encoding="utf-8")
+
+        self.assertEqual(sorted(ma.changed_paths(str(repo))), [
+            (" D", "old.txt"),
+            (" M", "README.md"),
+            ("!!", "tests/debug.log"),
+            ("??", "tests/ə b/test x.py"),  # dırnaqsız, hərflər olduğu kimi
+        ])
+
+    def test_clean(self):
+        self.assertEqual(ma.changed_paths(make_repo(self.tmp / "r")), [])
+
+    def test_rename_reports_both_paths(self):
+        repo = Path(make_repo(self.tmp / "r"))
+        (repo / "tests").mkdir()
+        sh(repo, "mv", "README.md", "tests/README.md")  # staged rename: "R  yeni\0köhnə"
+        self.assertEqual(sorted(p for _, p in ma.changed_paths(str(repo))),
+                         ["README.md", "tests/README.md"])
+
+
+class TestAgentWorktree(TempDirCase):
+    def worktrees(self, repo):
+        return [l for l in sh(repo, "worktree", "list", "--porcelain").splitlines()
+                if l.startswith("worktree ")]
+
+    def test_user_checkout_untouched_and_cleanup(self):
+        repo = make_repo(self.tmp / "r")
+        with ma.agent_worktree(repo, "agent/t") as wt:
+            self.assertEqual(len(self.worktrees(repo)), 2)
+            self.assertEqual(sh(wt, "rev-parse", "--abbrev-ref", "HEAD"), "agent/t")
+            (Path(wt) / "test_a.py").write_text("x\n", encoding="utf-8")
+            sh(wt, "add", "-A")
+            sh(wt, "commit", "-q", "-m", "agent")
+            (Path(wt) / "yarımçıq.txt").write_text("x\n", encoding="utf-8")
+            # istifadəçinin işçi qovluğu və branch-ı dəyişmir
+            self.assertEqual(sh(repo, "rev-parse", "--abbrev-ref", "HEAD"), "main")
+            self.assertEqual(sh(repo, "status", "--porcelain"), "")
+        self.assertFalse(Path(wt).exists())
+        self.assertEqual(len(self.worktrees(repo)), 1)
+        self.assertEqual(sh(repo, "log", "--format=%s", "main..agent/t"), "agent")
+
+    def test_cleanup_on_exception(self):
+        repo = make_repo(self.tmp / "r")
+        with self.assertRaises(KeyboardInterrupt), ma.agent_worktree(repo, "agent/t") as wt:
+            raise KeyboardInterrupt
+        self.assertFalse(Path(wt).exists())
+        self.assertEqual(len(self.worktrees(repo)), 1)
+
+    def test_killed_process_leftover_is_cleaned(self):
+        # Proses zorla öldürülür: finally işləmir, worktree qalır və branch "məşğul" olur
+        repo = make_repo(self.tmp / "r")
+        code = (f"import sys, time; sys.path.insert(0, r'{ROOT}'); import meeting_agent as ma\n"
+                f"with ma.agent_worktree(r'{repo}', 'agent/crash') as wt:\n"
+                "    print(wt, flush=True)\n"
+                "    time.sleep(60)\n")
+        proc = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE,
+                                text=True, encoding="utf-8")
+        try:
+            wt = proc.stdout.readline().strip()
+            self.assertTrue(Path(wt).exists())
+            # sahibi işləyərkən toxunulmur
+            self.assertEqual(ma.cleanup_stale_worktrees(repo), [])
+            self.assertTrue(Path(wt).exists())
+        finally:
+            proc.kill()
+            proc.wait()
+            proc.stdout.close()
+        self.assertTrue(Path(wt).exists())  # finally işləmədi, qalıq var
+        with self.assertRaises(subprocess.CalledProcessError):
+            sh(repo, "checkout", "-q", "agent/crash")  # "already used by worktree"
+
+        removed = ma.cleanup_stale_worktrees(repo)
+        self.assertEqual([Path(p).resolve() for p in removed], [Path(wt).resolve()])
+        self.assertFalse(Path(wt).parent.exists())
+        self.assertEqual(len(self.worktrees(repo)), 1)
+        sh(repo, "checkout", "-q", "agent/crash")  # branch yenidən əlçatandır
+
+    def test_active_worktree_in_same_process_untouched(self):
+        repo = make_repo(self.tmp / "r")
+        with ma.agent_worktree(repo, "agent/t") as wt:
+            self.assertEqual(ma.cleanup_stale_worktrees(repo), [])
+            self.assertTrue(Path(wt).exists())
+
+    def test_foreign_worktrees_untouched(self):
+        # istifadəçinin öz worktree-si (adı "worktree" olsa belə) silinmir
+        repo = make_repo(self.tmp / "r")
+        own = self.tmp / "meeting-agent-own" / "worktree"
+        sh(repo, "worktree", "add", "-q", "-b", "own", str(own))
+        self.assertEqual(ma.cleanup_stale_worktrees(repo), [])
+        self.assertTrue(own.exists())
+
+    def test_existing_branch_fails_cleanly(self):
+        repo = make_repo(self.tmp / "r")
+        sh(repo, "branch", "agent/t")
+        with self.assertRaisesRegex(RuntimeError, "worktree"):
+            with ma.agent_worktree(repo, "agent/t"):
+                self.fail("worktree yaranmamalı idi")
+        self.assertEqual(len(self.worktrees(repo)), 1)
+
+
 # ---------------- Claude çağırışı ----------------
 
 class TestRunClaude(TempDirCase):
@@ -383,9 +607,20 @@ class TestRunClaude(TempDirCase):
         with self.fake(FAKE_MODE="echo_args"):
             data = ma.run_claude(self.claude, "x", 30, allowed_tools=["Read", "Edit"])
         args = json.loads(data["result"])
-        self.assertIn("Read,Edit", args)
-        self.assertIn("Bash,PowerShell", args)
+        self.assertEqual(args[args.index("--tools") + 1], "Read,Edit")
+        self.assertEqual(args[args.index("--allowedTools") + 1], "Read,Edit")
         self.assertEqual(args[args.index("--disallowedTools") + 1], "Bash,PowerShell")
+        self.assertIn("--strict-mcp-config", args)
+
+    def test_extraction_has_no_tools(self):
+        # boş arqument .cmd launcher-dən də itmədən keçməlidir
+        with self.fake(FAKE_MODE="echo_args"):
+            data = ma.run_claude(self.claude, "x", 30)
+        args = json.loads(data["result"])
+        self.assertEqual(args[args.index("--tools") + 1], "")
+        self.assertIn("--strict-mcp-config", args)
+        self.assertNotIn("--allowedTools", args)
+        self.assertNotIn("--permission-mode", args)
 
 
 class TestExtractTasks(TempDirCase):
@@ -405,6 +640,14 @@ class TestExtractTasks(TempDirCase):
         cfg = dict(ma.DEFAULT_CONFIG, max_retries=1)
         with self.fake(FAKE_MODE="always_bad"), redirect(), self.assertRaises(RuntimeError):
             ma.extract_tasks(self.claude, "transkript", cfg, self.log)
+
+    def test_runs_in_empty_temp_folder(self):
+        with self.fake(FAKE_MODE="extract_cwd"), redirect():
+            ma.extract_tasks(self.claude, "transkript", dict(ma.DEFAULT_CONFIG), self.log)
+        info = json.loads((self.tmp / "state").read_text(encoding="utf-8"))
+        self.assertEqual(info["files"], [])
+        self.assertNotEqual(Path(info["cwd"]).resolve(), Path.cwd().resolve())
+        self.assertFalse(Path(info["cwd"]).exists())  # sonra silinib
 
 
 # ---------------- təsdiq ----------------
@@ -492,27 +735,167 @@ class TestExecute(TempDirCase):
         self.assertEqual(sh(self.repo, "status", "--porcelain"), "")
         self.assertEqual(len(sh(self.repo, "log", "--format=%h", "main..agent/t").splitlines()), 1)
 
-    def test_tests_pass_and_fail(self):
-        py = f'"{sys.executable}"'
-        for code, ok in [(0, True), (1, False)]:
-            with self.subTest(code=code), self.fake(FAKE_MODE="write"), redirect() as out:
-                cmd = f"{py} -c \"print('Ran 1 tests'); print('FAIL: x'); raise SystemExit({code})\""
-                res = ma.execute_tasks(self.claude, self.repo, [f"T{code}"], self.cfg(test_command=cmd), self.log)
-            self.assertIs(res[0]["tests_ok"], ok)
-            self.assertIn("FAIL: x", out.getvalue())
-
     def test_test_timeout(self):
         cmd = f'"{sys.executable}" -c "import time; time.sleep(10)"'
-        ok, out = ma.run_tests(self.repo, cmd, 1)
+        ok, out = ma.run_step("Testlər", self.repo, cmd, 1)
         self.assertFalse(ok)
-        self.assertIn("bitmədi", out)
+        self.assertIn("Testlər 1 saniyədə bitmədi", out)
+
+    def test_tests_not_run_during_execution(self):
+        marker = self.tmp / "ran"
+        cmd = f'"{sys.executable}" -c "import pathlib; pathlib.Path(r\'{marker}\').touch()"'
+        with self.fake(FAKE_MODE="write"), redirect():
+            ma.execute_tasks(self.claude, self.repo, ["A"], self.cfg(test_command=cmd), self.log)
+        self.assertFalse(marker.exists())
 
     def test_others_passed_to_executor(self):
         with self.fake(FAKE_MODE="write_prompt"), redirect():
             ma.execute_tasks(self.claude, self.repo, ["A", "B"], self.cfg(), self.log)
-        prompt_a = (Path(self.repo) / "prompt_0.txt").read_text(encoding="utf-8")
+        prompt_a = (self.tmp / "prompt_0.txt").read_text(encoding="utf-8")
         self.assertIn("Tapşırıq: A", prompt_a)
         self.assertIn("* B", prompt_a)
+        self.assertIn("**/tests/**", prompt_a)
+
+    def assert_rejected(self, mode, paths, expected_problem):
+        head = sh(self.repo, "rev-parse", "HEAD")
+        with self.fake(FAKE_MODE=mode, FAKE_PATHS="|".join(paths)), redirect() as out:
+            res = ma.execute_tasks(self.claude, self.repo, ["A"], self.cfg(), self.log)
+        self.assertEqual(res[0]["status"], "rədd edildi")
+        self.assertIn(expected_problem, out.getvalue())
+        # heç nə commit olunmayıb, ignore edilən fayllar da daxil hər şey atılıb
+        self.assertEqual(sh(self.repo, "rev-parse", "HEAD"), head)
+        self.assertEqual(ma.changed_paths(self.repo), [])
+        events = [json.loads(l) for l in self.log.path.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(events[-1]["event"], "execute_rejected")
+
+    def test_forbidden_path_discards_whole_task(self):
+        # icazəli test faylı da atılır: tapşırıq yarımçıq commit olunmur
+        self.assert_rejected("write_paths", ["tests/test_ok.py", ".github/workflows/x.yml"],
+                             ".github/workflows/x.yml: qadağan")
+
+    def test_product_code_rejected(self):
+        self.assert_rejected("write_paths", ["src/app.py"], "allowed_paths")
+
+    def test_nested_claude_md_rejected(self):
+        self.assert_rejected("write_paths", ["tests/CLAUDE.md"], "qadağan")
+
+    def test_ignored_file_rejected(self):
+        (Path(self.repo) / ".gitignore").write_text("*.log\n", encoding="utf-8")
+        sh(self.repo, "add", "-A")
+        sh(self.repo, "commit", "-q", "-m", "ignore")
+        self.assert_rejected("write_paths", ["tests/debug.log"], "gitignore")
+
+    def test_deletion_rejected(self):
+        (Path(self.repo) / "tests").mkdir()
+        (Path(self.repo) / "tests" / "test_old.py").write_text("x\n", encoding="utf-8")
+        sh(self.repo, "add", "-A")
+        sh(self.repo, "commit", "-q", "-m", "old")
+        self.assert_rejected("delete_paths", ["tests/test_old.py"], "silinib")
+        self.assertTrue((Path(self.repo) / "tests" / "test_old.py").exists())
+
+    def test_rejected_task_does_not_block_next(self):
+        with self.fake(FAKE_MODE="write_paths", FAKE_PATHS="tests/test_a.py|src/app.py"), redirect():
+            first = ma.execute_tasks(self.claude, self.repo, ["A"], self.cfg(), self.log)
+        with self.fake(FAKE_MODE="write_paths", FAKE_PATHS="tests/test_b.py"), redirect():
+            second = ma.execute_tasks(self.claude, self.repo, ["B"], self.cfg(), self.log)
+        self.assertEqual([first[0]["status"], second[0]["status"]], ["rədd edildi", "icra edildi"])
+        self.assertEqual(sh(self.repo, "show", "--name-only", "--format=", "HEAD"), "tests/test_b.py")
+
+
+class TestReviewAndTest(TempDirCase):
+    def setUp(self):
+        super().setUp()
+        self.repo = make_repo(self.tmp / "repo")
+        self.log = ma.Logger("t", root=self.tmp)
+        sh(self.repo, "checkout", "-q", "-b", "agent/t")
+        (Path(self.repo) / "test_a.py").write_text("x\n", encoding="utf-8")
+        sh(self.repo, "add", "-A")
+        sh(self.repo, "commit", "-q", "-m", "agent: A")
+        self.marker = self.tmp / "ran"
+
+    def review(self, answers, code=0):
+        cmd = (f'"{sys.executable}" -c "import pathlib; pathlib.Path(r\'{self.marker}\').touch(); '
+               f"print('Ran 1 tests'); print('FAIL: x'); raise SystemExit({code})\"")
+        cfg = dict(ma.DEFAULT_CONFIG, test_command=cmd)
+        with mock.patch("builtins.input", side_effect=answers), redirect() as out:
+            tests = ma.review_and_test(self.repo, self.repo, "main", "agent/t", cfg, self.log)
+        return tests, out.getvalue()
+
+    def test_shows_diff_and_needs_confirm_word(self):
+        for answer in ["", "b", "bəli", EOFError()]:
+            with self.subTest(answer=answer):
+                tests, out = self.review([answer])
+                self.assertIsNone(tests)
+                self.assertFalse(self.marker.exists())
+                self.assertIn("test_a.py", out)  # diff --stat
+                self.assertIn("işə salınmadı", out)
+
+    def test_pass_and_fail(self):
+        for code, ok in [(0, True), (1, False)]:
+            with self.subTest(code=code):
+                tests, out = self.review([" Təsdiq "], code=code)
+                self.assertTrue(self.marker.exists())
+                self.assertEqual((tests["stage"], tests["ok"]), ("tests", ok))
+                self.assertIn("FAIL: x", out)
+                self.marker.unlink()
+
+    def review_with_setup(self, answers, setup_code):
+        setup_marker = self.tmp / "setup_ran"
+        setup = (f'"{sys.executable}" -c "import pathlib; pathlib.Path(r\'{setup_marker}\').touch(); '
+                 f"print('npm ERR! x'); raise SystemExit({setup_code})\"")
+        test = f'"{sys.executable}" -c "import pathlib; pathlib.Path(r\'{self.marker}\').touch()"'
+        cfg = dict(ma.DEFAULT_CONFIG, setup_command=setup, test_command=test)
+        with mock.patch("builtins.input", side_effect=answers) as ask, redirect() as out:
+            tests = ma.review_and_test(self.repo, self.repo, "main", "agent/t", cfg, self.log)
+        self.question = ask.call_args.args[0]
+        return tests, out.getvalue(), setup_marker
+
+    def test_setup_needs_same_confirm(self):
+        tests, out, setup_marker = self.review_with_setup([""], 0)
+        self.assertIsNone(tests)
+        self.assertFalse(setup_marker.exists())
+        self.assertIn("Setup və testlər", self.question)
+
+    def test_setup_then_tests(self):
+        tests, out, setup_marker = self.review_with_setup(["təsdiq"], 0)
+        self.assertTrue(setup_marker.exists())
+        self.assertTrue(self.marker.exists())
+        self.assertEqual((tests["stage"], tests["ok"]), ("tests", True))
+        self.assertEqual(ma.tests_verdict(tests), "keçdi")
+
+    def test_failed_setup_skips_tests(self):
+        tests, out, _ = self.review_with_setup(["təsdiq"], 1)
+        self.assertFalse(self.marker.exists())
+        self.assertEqual((tests["stage"], tests["ok"]), ("setup", False))
+        self.assertIn("npm ERR! x", out)
+        self.assertEqual(ma.tests_verdict(tests), "işə salınmadı (setup uğursuz)")
+
+
+class TestRunCommand(TempDirCase):
+    def test_exit_code_and_merged_output(self):
+        cmd = (f'"{sys.executable}" -c "import sys; print(\'out\'); '
+               f'print(\'err\', file=sys.stderr); raise SystemExit(3)"')
+        code, out = ma.run_command(cmd, str(self.tmp), 30)
+        self.assertEqual(code, 3)
+        self.assertIn("out", out)
+        self.assertIn("err", out)
+
+    def test_timeout_kills_whole_process_tree(self):
+        # shell → python → python (nəvə). Köhnə subprocess.run(timeout=...) yalnız shell-i
+        # öldürürdü: nəvə işləməyə davam edir, pipe-ı tutduğu üçün çağırış da ilişirdi.
+        marker = self.tmp / "grandchild_survived"
+        script = self.tmp / "tree.py"
+        script.write_text(
+            "import subprocess, sys, time\n"
+            "subprocess.Popen([sys.executable, '-c', 'import pathlib, sys, time; time.sleep(4); "
+            "pathlib.Path(sys.argv[1]).touch()', sys.argv[1]])\n"
+            "time.sleep(60)\n", encoding="utf-8")
+        started = time.monotonic()
+        code, _ = ma.run_command(f'"{sys.executable}" "{script}" "{marker}"', str(self.tmp), 2)
+        self.assertIsNone(code)
+        self.assertLess(time.monotonic() - started, 20)
+        time.sleep(5)  # nəvə sağ qalsaydı, bu müddətdə marker yaradardı
+        self.assertFalse(marker.exists())
 
 
 class TestFullRun(TempDirCase):
@@ -521,36 +904,71 @@ class TestFullRun(TempDirCase):
         self.repo = make_repo(self.tmp / "repo")
         self.transcript = self.tmp / "t.txt"
         self.transcript.write_text("Aynur: test yaz.", encoding="utf-8")
-        self.cwd = os.getcwd()
-        os.chdir(self.tmp)  # logs/ burada yaransın
+        self.logs = mock.patch.object(ma, "LOG_ROOT", self.tmp)  # logs/ burada yaransın
+        self.logs.start()
 
     def tearDown(self):
-        os.chdir(self.cwd)
+        self.logs.stop()
         super().tearDown()
 
     def args(self, **kw):
         return argparse.Namespace(**{"transcript": str(self.transcript), "repo": self.repo,
                                      "config": None, "dry_run": False, **kw})
 
-    def run_main(self, answers, **kw):
+    def run_main(self, answers, cfg=None, **kw):
+        cfg = dict(ma.DEFAULT_CONFIG, **(cfg or {}))
         with mock.patch.object(ma, "find_claude", return_value=self.claude), \
+             mock.patch.object(ma, "load_config", return_value=cfg), \
              mock.patch("builtins.input", side_effect=answers), redirect() as out:
             code = ma.run(self.args(**kw))
         return code, out.getvalue()
+
+    def agent_branch(self):
+        branches = sh(self.repo, "branch", "--format=%(refname:short)").splitlines()
+        agent = [b for b in branches if b.startswith("agent/")]
+        self.assertEqual(len(agent), 1)
+        return agent[0]
+
+    def assert_user_repo_untouched(self):
+        self.assertEqual(sh(self.repo, "rev-parse", "--abbrev-ref", "HEAD"), "main")
+        self.assertEqual(sh(self.repo, "status", "--porcelain", "--ignored"), "")
+        worktrees = [l for l in sh(self.repo, "worktree", "list", "--porcelain").splitlines()
+                     if l.startswith("worktree ")]
+        self.assertEqual(len(worktrees), 1)  # müvəqqəti worktree silinib
 
     def test_happy_path(self):
         with self.fake(FAKE_MODE="extract_and_write"):
             code, out = self.run_main(["b"])
         self.assertEqual(code, 0)
-        self.assertEqual(sh(self.repo, "rev-parse", "--abbrev-ref", "HEAD"), "main")
-        self.assertEqual(sh(self.repo, "status", "--porcelain"), "")
-        branches = sh(self.repo, "branch", "--format=%(refname:short)").splitlines()
-        agent = [b for b in branches if b.startswith("agent/")]
-        self.assertEqual(len(agent), 1)
-        self.assertEqual(sh(self.repo, "log", "--format=%s", f"main..{agent[0]}"),
+        self.assert_user_repo_untouched()
+        self.assertEqual(sh(self.repo, "log", "--format=%s", f"main..{self.agent_branch()}"),
                          "agent: Login testi yaz")
+        self.assertFalse((Path(self.repo) / "test_login.py").exists())  # yalnız branch-da
         self.assertIn("TƏHLÜKƏLİ", out)
         self.assertIn("Kimə: Rəşad", out)
+        self.assertNotIn("Testlər:", out)  # test_command boşdur
+
+    def test_tests_run_only_after_confirm(self):
+        marker = self.tmp / "ran"
+        cmd = f'"{sys.executable}" -c "import pathlib; pathlib.Path(r\'{marker}\').touch()"'
+        for answers, ran, summary in [(["b", ""], False, "Testlər: işə salınmadı"),
+                                      (["b", "təsdiq"], True, "Testlər: keçdi")]:
+            with self.subTest(answers=answers), self.fake(FAKE_MODE="extract_and_write"):
+                code, out = self.run_main(answers, cfg={"test_command": cmd})
+                self.assertEqual(code, 0)
+                self.assertIs(marker.exists(), ran)
+                self.assertIn(summary, out)
+                self.assertIn("test_login.py", out)  # diff --stat göstərilib
+                self.assert_user_repo_untouched()
+                marker.unlink(missing_ok=True)
+
+    def test_no_test_prompt_without_commits(self):
+        with self.fake(FAKE_MODE="extract"):
+            # extract rejimində executor da TASKS qaytarır, fayl yazmır
+            code, out = self.run_main(["b"], cfg={"test_command": "exit 1"})
+        self.assertEqual(code, 0)
+        self.assertIn("dəyişiklik yoxdur", out)
+        self.assertIn("Testlər: işə salınmadı", out)
 
     def test_dry_run_touches_nothing(self):
         with self.fake(FAKE_MODE="extract"):
@@ -565,15 +983,19 @@ class TestFullRun(TempDirCase):
             self.run_main([])
         self.assertFalse((self.tmp / "logs").exists())  # Claude çağırılmayıb
 
-    def test_interrupt_returns_to_base_and_cleans(self):
-        def boom(*a, **k):
-            (Path(self.repo) / "half.txt").write_text("yarımçıq", encoding="utf-8")
+    def test_interrupt_cleans_worktree(self):
+        seen = {}
+
+        def boom(claude, workdir, *a, **k):
+            seen["workdir"] = workdir
+            (Path(workdir) / "half.txt").write_text("yarımçıq", encoding="utf-8")
             raise KeyboardInterrupt
         with self.fake(FAKE_MODE="extract"), mock.patch.object(ma, "execute_tasks", side_effect=boom):
             with self.assertRaises(KeyboardInterrupt):
                 self.run_main(["b"])
-        self.assertEqual(sh(self.repo, "rev-parse", "--abbrev-ref", "HEAD"), "main")
-        self.assertEqual(sh(self.repo, "status", "--porcelain"), "")
+        self.assertNotEqual(Path(seen["workdir"]).resolve(), Path(self.repo).resolve())
+        self.assertFalse(Path(seen["workdir"]).exists())
+        self.assert_user_repo_untouched()
 
     def test_nothing_approved(self):
         with self.fake(FAKE_MODE="extract"):

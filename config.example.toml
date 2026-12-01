@@ -2,5 +2,17 @@
 claude_timeout_sec = 600
 max_retries = 1
 allowed_tools = ["Read", "Edit", "Write", "Glob", "Grep"]
-# Hər tapşırıqdan sonra işə salınan test əmri (boş = işə salınmır)
+# Bütün tapşırıqlardan sonra, diff göstərilib "təsdiq" yazılandan sonra işə salınan test əmri
+# (boş = işə salınmır)
 test_command = ""
+test_timeout_sec = 600
+# Testlərdən əvvəl worktree-də asılılıqları quran əmr (eyni təsdiqlə işə düşür). Agent təzə
+# worktree-də işləyir, orada node_modules/.venv yoxdur. Cache-dən quran flag-lər sürətləndirir:
+#   JS:     "npm ci --prefer-offline --no-audit"   (və ya "pnpm install --frozen-lockfile --prefer-offline")
+#   Python: "uv venv && uv pip install -r requirements.txt"   (test_command: "uv run pytest")
+#   Java (Maven/Gradle): adətən lazım deyil, asılılıqlar qlobal cache-dədir
+setup_command = ""
+setup_timeout_sec = 900
+# Executor yalnız bu yollara uyğun faylları dəyişə bilər (repo kökünə nisbətən, `**` = istənilən
+# sayda qovluq). Verilməsə, default siyahı işlənir (README, "Fayl yolu siyasəti").
+# allowed_paths = ["**/tests/**", "**/*.spec"]

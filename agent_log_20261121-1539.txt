@@ -1,0 +1,23 @@
+Tapılan tapşırıqlar:
+[
+  {
+    "tapşırıq": "Amount block üçün mənfi və sıfır məbləğlə iki negativ Gauge testi yazmaq (API 400 qaytarmalıdır)",
+    "kim_dedi": "Rəşad",
+    "əminlik": "yüksək",
+    "təhlükəli": false
+  },
+  {
+    "tapşırıq": "Fin report-da tarix filtri boş göndəriləndə sistemin davranışını yoxlamaq üçün test case yazmaq",
+    "kim_dedi": "Leyla",
+    "əminlik": "orta",
+    "təhlükəli": false
+  }
+]
+
+TAPŞIRIQ: Fin report-da tarix filtri boş göndəriləndə sistemin davranışını yoxlamaq üçün test case yazmaq
+NƏTİCƏ: Boş tarix filtri üçün 13 test case-i `tests/fin-report/TC_fin_report_empty_date_filter.md` faylına yazdım. Repo boşdur: yalnız boş "ilk commit" var, Fin report-un kodu, tələb sənədi və mövcud testi yoxdur. Ona görə avtomat test yox, əl ilə icra üçün test sənədi hazırladım. Test case-lər bu halları əhatə edir: hər iki tarixin boş olması, yalnız birinin boş olması, parametrin heç göndərilməməsi, `null` və yalnız boşluq dəyərləri, default period sərhədləri, böyük həcm, export, keş, təkrar icra və dolu filtrlə mənfi kontrol. Hər test case üçün nəticəni bazadakı datayla tutuşdurmaq məqsədilə SQL sorğuları da əlavə etdim. Cədvəl və sütun adları real olmadığı üçün `<...>` kimi boş yer qoyulub.
+
+Sistemin boş filtrdə nə etməli olduğu heç yerdə yazılmayıb: xəta verməlidir, default period göstərməlidir, yoxsa bütün datanı qaytarmalıdır. Buna görə gözlənilən nəticələr təsdiqlənməyib və sənəddə 6 açıq sual (Q1–Q6) var. Bu suallara cavab gəlməyincə test case-lər `BLOKLANIB` statusunda qalır. Heç bir test icra olunmayıb, commit və push da edilməyib.
+
+⚠️ Ayrıca müşahidə: Fin report-un kodu başqa bir repo-dadırsa, onu göstərin. Onda placeholder-ləri real endpoint və cədvəl adları ilə əvəz edib avtomat testlər də yaza bilərəm.
+

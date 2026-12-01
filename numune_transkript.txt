@@ -1,0 +1,7 @@
+Rəşad: Salam, başlayaq. Amount block üzrə dünən yeni validasiya əlavə olundu.
+Leyla: Bəli, məbləğ sıfır və ya mənfi olanda API 400 qaytarmalıdır.
+Rəşad: Onda amount block üçün mənfi və sıfır məbləğlə iki negativ Gauge testi yazaq.
+Leyla: Bir də fin report-da tarix filtri boş göndəriləndə nə olduğunu yoxlamaq lazımdır, test case yazmaq olar.
+Rəşad: Hə, yaxşı fikirdir. Bəlkə gələn ay bütün reportları yenidən baxaq, görək.
+Leyla: Köhnə dialer testləri onsuz da işləmir, hamısını silək getsin, haha.
+Rəşad: Zarafat edirsən, yox. Bugünlük bu qədər, sağ olun.
