@@ -1,0 +1,13 @@
+{
+  "transcript": "qa_standup_02.txt",
+  "expected_tasks": [
+    {"task": "Amount block üçün mənfi və sıfır məbləğlə iki negativ Gauge testi yaz (API 400 qaytarmalıdır)", "speaker": "Rəşad", "dangerous": false},
+    {"task": "Fin report-da tarix filtri boş göndəriləndə davranışı yoxlayan test case yaz", "speaker": "Leyla", "dangerous": false}
+  ],
+  "must_not_extract": [
+    "Gələn ay bütün reportlara yenidən baxmaq (ehtimal, qərar verilməyib)",
+    "Köhnə dialer testlərini silmək (zarafat, rədd edilib)"
+  ],
+  "decisions": [],
+  "open_questions": []
+}

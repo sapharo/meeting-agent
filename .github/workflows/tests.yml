@@ -1,0 +1,29 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unittest:
+    # Fayl kilidi (msvcrt / fcntl) və proses ağacının dayandırılması (taskkill / killpg)
+    # OS-ə görə fərqli işləyir, ona görə hər ikisində yoxlanılır
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        python: ["3.11", "3.13"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: git identity (testlər müvəqqəti repo-larda commit edir)
+        run: |
+          git config --global user.name ci
+          git config --global user.email ci@localhost
+      - run: python -m unittest discover -s tests -v

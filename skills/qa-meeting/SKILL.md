@@ -1,10 +1,13 @@
 ---
 name: qa-meeting
-description: Görüş transkriptindən QA tapşırıqlarını çıxarır, istifadəçidən təsdiq alır və təsdiqlənənləri ayrıca git branch-da qa-executor subagent-i ilə icra edir. İstifadəçi görüş transkripti verəndə və ya "görüşdən tapşırıqları çıxar" deyəndə işlət.
+description: "[EXPERIMENTAL] Görüş transkriptindən QA tapşırıqlarını çıxarır, istifadəçidən təsdiq alır və təsdiqlənənləri ayrıca git branch-da qa-executor subagent-i ilə icra edir. Yalnız istifadəçi /meeting-agent:qa-meeting yazanda işləyir."
 argument-hint: <transkript faylı>
+disable-model-invocation: true
 ---
 
-# QA meeting agent
+# QA meeting agent (EXPERIMENTAL)
+
+> **Diqqət:** bu skill `meeting_agent.py`-nin qorumalarını hələ işlətmir: ayrıca worktree, fayl yolu siyasəti, `--restricted`, git hook-larının söndürülməsi, testlərdən əvvəl təsdiq. Təhlükəsiz yol Python skriptidir. İşə başlamazdan əvvəl istifadəçiyə bunu bir cümlə ilə de.
 
 Transkript faylı: `$ARGUMENTS`. Boşdursa, istifadəçidən faylın yolunu soruş.
 

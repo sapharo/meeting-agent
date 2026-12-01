@@ -1,4 +1,8 @@
 # config.toml kimi kopyalayın və --config config.toml ilə ötürün
+# Model sabitdir: dəyişiklik yalnız eval nəticəsinə əsasən edilir
+model = "claude-opus-5-5"
+# Hər Claude çağırışı üçün xərc limiti (USD)
+max_budget_usd = 3.0
 claude_timeout_sec = 600
 max_retries = 1
 allowed_tools = ["Read", "Edit", "Write", "Glob", "Grep"]
@@ -13,6 +17,8 @@ test_timeout_sec = 600
 #   Java (Maven/Gradle): adətən lazım deyil, asılılıqlar qlobal cache-dədir
 setup_command = ""
 setup_timeout_sec = 900
+# Log-larda görüş məzmunu var: bu qədər gündən köhnə log-lar silinir (0 = silinmir)
+log_retention_days = 30
 # Executor yalnız bu yollara uyğun faylları dəyişə bilər (repo kökünə nisbətən, `**` = istənilən
 # sayda qovluq). Verilməsə, default siyahı işlənir (README, "Fayl yolu siyasəti").
 # allowed_paths = ["**/tests/**", "**/*.spec"]

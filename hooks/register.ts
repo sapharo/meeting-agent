@@ -10,7 +10,8 @@ type Rule = [RegExp, string]
 const ALWAYS: Rule[] = [
   [/\b(drop|truncate)\s+(table|database|schema)\b/i, 'verilənlər bazasında silmə'],
   [/\b(terraform\s+(apply|destroy)|kubectl\s+(delete|apply)|helm\s+(upgrade|uninstall))\b/i, 'infrastruktur dəyişikliyi'],
-  [/\bprod(?!uct)/i, 'prod mühitinə toxunma'],
+  // prod, prod-db, prodda, production; "product", "produce" kimi sözlər yox
+  [/\bprod(?:uction\b|(?:a|da|dan|u|un)\b|[^a-z]|$)/i, 'prod mühitinə toxunma'],
 ]
 
 // Yalnız subagent daxilində bloklanır (QA executor push/merge/deploy etməməlidir)

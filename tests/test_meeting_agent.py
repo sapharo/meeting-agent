@@ -123,14 +123,34 @@ class TestToBool(unittest.TestCase):
 class TestParseTasks(unittest.TestCase):
     def test_full_item(self):
         t = ma.parse_tasks('[{"task": " Test  yaz\\n ", "speaker": "Aynur", "assignee": "Rəşad",'
-                           ' "confidence": "Yüksək", "dangerous": false}]')
+                           ' "confidence": "Yüksək", "dangerous": false, "evidence": " Rəşad,\\n test yaz "}]')
         self.assertEqual(t, [{"task": "Test yaz", "speaker": "Aynur", "assignee": "Rəşad",
-                              "confidence": "yüksək", "dangerous": False}])
+                              "confidence": "yüksək", "dangerous": False,
+                              "evidence": "Rəşad, test yaz"}])
 
     def test_defaults(self):
-        t = ma.parse_tasks('[{"task": "a", "assignee": "null", "speaker": null, "confidence": "çox"}]')[0]
-        self.assertEqual((t["speaker"], t["assignee"], t["confidence"], t["dangerous"]),
-                         ("?", None, "aşağı", False))
+        # "dangerous" yoxdursa və ya null-dırsa: None (bilinmir), False yox
+        for raw in ['[{"task": "a", "assignee": "null", "speaker": null, "confidence": "çox"}]',
+                    '[{"task": "a", "assignee": "null", "speaker": null, "confidence": "çox", "dangerous": null}]']:
+            with self.subTest(raw=raw):
+                t = ma.parse_tasks(raw)[0]
+                self.assertEqual((t["speaker"], t["assignee"], t["confidence"], t["dangerous"], t["evidence"]),
+                                 ("?", None, "aşağı", None, ""))
+
+
+class TestEvidence(unittest.TestCase):
+    TRANSCRIPT = '[10:01] Aynur (QA Lead): Rəşad, auth modulu üçün "test yaz":\n3 yanlış  şifrə cəhdi.'
+
+    def test_found(self):
+        for quote in ["auth modulu üçün test yaz", "AUTH MODULU üçün «test yaz»: 3 yanlış şifrə",
+                      "Rəşad, auth modulu"]:
+            with self.subTest(quote=quote):
+                self.assertTrue(ma.evidence_found(quote, self.TRANSCRIPT))
+
+    def test_not_found(self):
+        for quote in ["", "test", "auth modulu üçün test yazın", "hamısını silək"]:
+            with self.subTest(quote=quote):
+                self.assertFalse(ma.evidence_found(quote, self.TRANSCRIPT))
 
     def test_string_false_is_false(self):
         self.assertFalse(ma.parse_tasks('[{"task": "a", "dangerous": "false"}]')[0]["dangerous"])
@@ -180,6 +200,20 @@ class TestIsDangerous(unittest.TestCase):
             "rm -fr tmp": True,
             "farm -r yoxla": False,
             "rm -r tmp": True,
+            "Production bazasını yoxla": True,
+            "prod-a deploy": True,
+            "proda bax": True,
+            "produce event testi": False,
+            "Reproduce bug": False,
+            "Products səhifəsi": False,
+            ".env faylını oxu": True,
+            "API_KEY dəyərini yaz": True,
+            "secret-i göstər": True,
+            "ssh ilə serverə qoşul": True,
+            "nəticəni curl ilə göndər": True,
+            "https://example.org-a POST et": True,
+            "Login üçün yanlış şifrə testi yaz": False,  # adi QA sözü, bilərəkdən yoxdur
+            "Token müddəti bitəndə 401 testi": False,
         }
         for text, expected in cases.items():
             with self.subTest(text=text):
@@ -261,7 +295,13 @@ class TestPathPolicy(unittest.TestCase):
             ("??", "test_root.py"): None,
             ("??", "src/app.py"): "allowed_paths",
             (" M", "README.md"): "allowed_paths",
-            ("??", "package.json"): "allowed_paths",
+            ("??", "package.json"): "qadağan",
+            ("??", "tests/e2e/package.json"): "qadağan",  # postinstall
+            ("??", "tests/pytest.ini"): "qadağan",
+            ("??", "tests/pom.xml"): "qadağan",
+            ("??", "tests/requirements-dev.txt"): "qadağan",
+            ("??", "tests/playwright.config.ts"): "qadağan",
+            ("??", "tests/conftest.py"): None,  # icazəli, diff-də xəbərdarlıqla göstərilir
             (" D", "tests/test_old.py"): "silinib",
             ("??", "tests/.env"): "qadağan",
             ("??", "tests/CLAUDE.md"): "qadağan",
@@ -351,6 +391,9 @@ class TestLoadConfig(TempDirCase):
             "bad regex": 'dangerous_patterns = ["(prod"]',
             "empty allowed_paths": "allowed_paths = []",
             "setup without tests": 'setup_command = "npm ci"',
+            "zero budget": "max_budget_usd = 0",
+            "budget as string": 'max_budget_usd = "3"',
+            "negative retention": "log_retention_days = -1",
             "zero setup timeout": "setup_timeout_sec = 0",
             "blank allowed path": 'allowed_paths = ["tests/**", " "]',
         }
@@ -365,6 +408,9 @@ class TestLoadConfig(TempDirCase):
     def test_example_file_is_valid(self):
         # config.example.toml default dəyərlərlə üst-üstə düşür
         self.assertEqual(ma.load_config(str(ROOT / "config.example.toml")), ma.DEFAULT_CONFIG)
+
+    def test_integer_budget_accepted(self):
+        self.assertEqual(ma.load_config(self.write("max_budget_usd = 5\n"))["max_budget_usd"], 5.0)
 
     def test_custom_allowed_paths(self):
         cfg = ma.load_config(self.write('allowed_paths = ["qa/**"]\n'))
@@ -501,7 +547,7 @@ class TestAgentWorktree(TempDirCase):
 
     def test_user_checkout_untouched_and_cleanup(self):
         repo = make_repo(self.tmp / "r")
-        with ma.agent_worktree(repo, "agent/t") as wt:
+        with ma.agent_worktree(repo, "agent/t", "HEAD") as wt:
             self.assertEqual(len(self.worktrees(repo)), 2)
             self.assertEqual(sh(wt, "rev-parse", "--abbrev-ref", "HEAD"), "agent/t")
             (Path(wt) / "test_a.py").write_text("x\n", encoding="utf-8")
@@ -517,7 +563,7 @@ class TestAgentWorktree(TempDirCase):
 
     def test_cleanup_on_exception(self):
         repo = make_repo(self.tmp / "r")
-        with self.assertRaises(KeyboardInterrupt), ma.agent_worktree(repo, "agent/t") as wt:
+        with self.assertRaises(KeyboardInterrupt), ma.agent_worktree(repo, "agent/t", "HEAD") as wt:
             raise KeyboardInterrupt
         self.assertFalse(Path(wt).exists())
         self.assertEqual(len(self.worktrees(repo)), 1)
@@ -526,7 +572,7 @@ class TestAgentWorktree(TempDirCase):
         # Proses zorla öldürülür: finally işləmir, worktree qalır və branch "məşğul" olur
         repo = make_repo(self.tmp / "r")
         code = (f"import sys, time; sys.path.insert(0, r'{ROOT}'); import meeting_agent as ma\n"
-                f"with ma.agent_worktree(r'{repo}', 'agent/crash') as wt:\n"
+                f"with ma.agent_worktree(r'{repo}', 'agent/crash', 'HEAD') as wt:\n"
                 "    print(wt, flush=True)\n"
                 "    time.sleep(60)\n")
         proc = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE,
@@ -553,7 +599,7 @@ class TestAgentWorktree(TempDirCase):
 
     def test_active_worktree_in_same_process_untouched(self):
         repo = make_repo(self.tmp / "r")
-        with ma.agent_worktree(repo, "agent/t") as wt:
+        with ma.agent_worktree(repo, "agent/t", "HEAD") as wt:
             self.assertEqual(ma.cleanup_stale_worktrees(repo), [])
             self.assertTrue(Path(wt).exists())
 
@@ -569,7 +615,7 @@ class TestAgentWorktree(TempDirCase):
         repo = make_repo(self.tmp / "r")
         sh(repo, "branch", "agent/t")
         with self.assertRaisesRegex(RuntimeError, "worktree"):
-            with ma.agent_worktree(repo, "agent/t"):
+            with ma.agent_worktree(repo, "agent/t", "HEAD"):
                 self.fail("worktree yaranmamalı idi")
         self.assertEqual(len(self.worktrees(repo)), 1)
 
@@ -611,6 +657,7 @@ class TestRunClaude(TempDirCase):
         self.assertEqual(args[args.index("--allowedTools") + 1], "Read,Edit")
         self.assertEqual(args[args.index("--disallowedTools") + 1], "Bash,PowerShell")
         self.assertIn("--strict-mcp-config", args)
+        self.assertIn("--restricted", args)
 
     def test_extraction_has_no_tools(self):
         # boş arqument .cmd launcher-dən də itmədən keçməlidir
@@ -619,6 +666,7 @@ class TestRunClaude(TempDirCase):
         args = json.loads(data["result"])
         self.assertEqual(args[args.index("--tools") + 1], "")
         self.assertIn("--strict-mcp-config", args)
+        self.assertIn("--restricted", args)
         self.assertNotIn("--allowedTools", args)
         self.assertNotIn("--permission-mode", args)
 
@@ -652,19 +700,59 @@ class TestExtractTasks(TempDirCase):
 
 # ---------------- təsdiq ----------------
 
+def task(text, dangerous=False, evidence_ok=True, **kw):
+    return {"task": text, "speaker": "x", "assignee": None, "confidence": "orta",
+            "dangerous": dangerous, "evidence": "sitat", "evidence_ok": evidence_ok, **kw}
+
+
 class TestAskApproval(unittest.TestCase):
     TASKS = [
-        {"task": "A testi", "speaker": "x", "assignee": None, "confidence": "yüksək", "dangerous": False},
-        {"task": "Prod-u təmizlə", "speaker": "x", "assignee": None, "confidence": "yüksək", "dangerous": False},
-        {"task": "B testi", "speaker": "x", "assignee": "R", "confidence": "orta", "dangerous": True},
-        {"task": "C testi", "speaker": "x", "assignee": None, "confidence": "orta", "dangerous": False},
+        task("A testi"),
+        task("Prod-u təmizlə"),
+        task("B testi", dangerous=True, assignee="R"),
+        task("C testi"),
     ]
 
-    def ask(self, answers):
+    def ask(self, answers, tasks=None):
         with mock.patch("builtins.input", side_effect=answers) as m, redirect() as out:
-            result = ma.ask_approval(self.TASKS, KW)
+            approved, self.decisions = ma.ask_approval(tasks or self.TASKS, KW)
         self.calls, self.out = m.call_count, out.getvalue()
-        return result
+        self.prompts = [c.args[0] for c in m.call_args_list]
+        return approved
+
+    def test_decision_trail(self):
+        self.ask(["d", "A yeni", "x", "x"])
+        self.assertEqual([(d["task"], d["decision"]) for d in self.decisions], [
+            ("A testi", "approved_edited"),
+            ("Prod-u təmizlə", "skipped"),
+            ("B testi", "auto_rejected_dangerous"),
+            ("C testi", "skipped"),
+        ])
+        self.assertEqual(self.decisions[0]["text"], "A yeni")
+
+    def test_decision_trail_eof_and_not_confirmed(self):
+        self.ask(["x", "b", "", EOFError()])
+        self.assertEqual([d["decision"] for d in self.decisions],
+                         ["skipped", "not_confirmed", "auto_rejected_dangerous", "not_reviewed"])
+
+    def test_unknown_danger_needs_confirm(self):
+        # model "dangerous" sahəsini verməyibsə, bu "təhlükəsiz" sayılmır (fail-closed)
+        tasks = [task("A testi", dangerous=None)]
+        self.assertEqual(self.ask(["b", ""], tasks), [])
+        self.assertIn("təhlükəni qiymətləndirməyib", self.prompts[1])
+        self.assertEqual(self.ask(["b", "təsdiq"], tasks), ["A testi"])
+
+    def test_missing_evidence_needs_confirm(self):
+        tasks = [task("A testi", evidence_ok=False)]
+        self.assertEqual(self.ask(["b", "b"], tasks), [])
+        self.assertIn("mənbə sitatı", self.prompts[1])
+        self.assertEqual(self.ask(["b", "təsdiq"], tasks), ["A testi"])
+
+    def test_human_edit_skips_model_warnings(self):
+        # istifadəçinin öz yazdığı mətn üçün sitat/model yoxlaması mənasızdır, açar söz isə qalır
+        tasks = [task("A testi", dangerous=None, evidence_ok=False)]
+        self.assertEqual(self.ask(["d", "A yeni"], tasks), ["A yeni"])
+        self.assertEqual(self.calls, 2)
 
     def test_model_flagged_never_asked(self):
         # B (model işarələyib) heç soruşulmur: suallar A, Prod, C üçündür
@@ -801,11 +889,78 @@ class TestExecute(TempDirCase):
         self.assertEqual([first[0]["status"], second[0]["status"]], ["rədd edildi", "icra edildi"])
         self.assertEqual(sh(self.repo, "show", "--name-only", "--format=", "HEAD"), "tests/test_b.py")
 
+    def test_control_chars_not_printed(self):
+        # Executor-un xülasəsi ekranı təmizləyib saxta sətir göstərə bilməməlidir
+        with self.fake(FAKE_MODE="ansi_summary"), redirect() as out:
+            ma.execute_tasks(self.claude, self.repo, ["A\x1b[31m"], self.cfg(), self.log)
+        text = out.getvalue()
+        self.assertNotIn("\x1b", text)
+        self.assertNotIn("\r", text)
+        self.assertIn("saxta sətir", text)
+        events = [json.loads(l) for l in self.log.path.read_text(encoding="utf-8").splitlines()]
+        self.assertIn("\x1b[2J", events[-1]["summary"])  # log-da xam mətn qalır
+
+
+class TestGitHooksOff(TempDirCase):
+    """Agentin axınında git hook-ları işləməməlidir: onlar agentin yazdığı fayllar üzərində
+    insan təsdiqindən əvvəl kod icra edir."""
+
+    def setUp(self):
+        super().setUp()
+        self.repo = make_repo(self.tmp / "repo")
+        hooks = Path(self.repo) / ".git" / "hooks"
+        for name in ("pre-commit", "post-checkout", "post-commit"):
+            marker = (self.tmp / f"{name}.ran").as_posix()
+            (hooks / name).write_text(f'#!/bin/sh\ntouch "{marker}"\n', encoding="utf-8", newline="\n")
+            (hooks / name).chmod(0o755)
+        self.log = ma.Logger("t", root=self.tmp)
+
+    def ran(self):
+        return sorted(p.stem for p in self.tmp.glob("*.ran"))
+
+    def test_hooks_work_outside_agent(self):
+        # nəzarət: hook-lar bu mühitdə həqiqətən işləyir, yoxsa aşağıdakı test mənasız olardı
+        (Path(self.repo) / "x.txt").write_text("x\n", encoding="utf-8")
+        sh(self.repo, "add", "-A")
+        sh(self.repo, "commit", "-q", "-m", "x")
+        self.assertEqual(self.ran(), ["post-commit", "pre-commit"])
+
+    def test_no_hooks_in_worktree_add_and_commit(self):
+        with ma.agent_worktree(self.repo, "agent/t", "HEAD") as wt, \
+             self.fake(FAKE_MODE="write"), redirect():
+            res = ma.execute_tasks(self.claude, wt, ["A"], dict(ma.DEFAULT_CONFIG), self.log)
+        self.assertEqual(res[0]["status"], "icra edildi")
+        self.assertEqual(self.ran(), [])
+
+
+class TestSafe(unittest.TestCase):
+    def test_strips_terminal_controls(self):
+        cases = {
+            "adi mətn ə": "adi mətn ə",
+            "sətir\nnövbəti\ttab": "sətir\nnövbəti\ttab",
+            "\x1b[2J\x1b[Hsaxta": "?[2J?[Hsaxta",
+            "yaz\rüstünə": "yaz?üstünə",
+            "\x07zəng\x00": "?zəng?",
+            "c1\x9bkod": "c1?kod",
+            "bidi‮txt.exe": "bidi?txt.exe",
+        }
+        for raw, expected in cases.items():
+            with self.subTest(raw=raw):
+                self.assertEqual(ma.safe(raw), expected)
+
+    def test_print_task_sanitized(self):
+        t = task("\x1b[2Jtest", speaker="A\rB", assignee="\x1b]0;x\x07", evidence="\x1b[1Asitat")
+        with redirect() as out:
+            ma.print_task(1, 1, t, KW)
+        self.assertNotIn("\x1b", out.getvalue())
+        self.assertNotIn("\r", out.getvalue())
+
 
 class TestReviewAndTest(TempDirCase):
     def setUp(self):
         super().setUp()
         self.repo = make_repo(self.tmp / "repo")
+        self.base = sh(self.repo, "rev-parse", "HEAD")
         self.log = ma.Logger("t", root=self.tmp)
         sh(self.repo, "checkout", "-q", "-b", "agent/t")
         (Path(self.repo) / "test_a.py").write_text("x\n", encoding="utf-8")
@@ -818,7 +973,7 @@ class TestReviewAndTest(TempDirCase):
                f"print('Ran 1 tests'); print('FAIL: x'); raise SystemExit({code})\"")
         cfg = dict(ma.DEFAULT_CONFIG, test_command=cmd)
         with mock.patch("builtins.input", side_effect=answers), redirect() as out:
-            tests = ma.review_and_test(self.repo, self.repo, "main", "agent/t", cfg, self.log)
+            tests = ma.review_and_test(self.repo, self.repo, self.base, "agent/t", cfg, self.log)
         return tests, out.getvalue()
 
     def test_shows_diff_and_needs_confirm_word(self):
@@ -846,7 +1001,7 @@ class TestReviewAndTest(TempDirCase):
         test = f'"{sys.executable}" -c "import pathlib; pathlib.Path(r\'{self.marker}\').touch()"'
         cfg = dict(ma.DEFAULT_CONFIG, setup_command=setup, test_command=test)
         with mock.patch("builtins.input", side_effect=answers) as ask, redirect() as out:
-            tests = ma.review_and_test(self.repo, self.repo, "main", "agent/t", cfg, self.log)
+            tests = ma.review_and_test(self.repo, self.repo, self.base, "agent/t", cfg, self.log)
         self.question = ask.call_args.args[0]
         return tests, out.getvalue(), setup_marker
 
@@ -962,6 +1117,31 @@ class TestFullRun(TempDirCase):
                 self.assert_user_repo_untouched()
                 marker.unlink(missing_ok=True)
 
+    def test_base_commit_pinned_before_approval(self):
+        # Təsdiq gözlənərkən istifadəçi öz branch-ında commit edir: agent köhnə bazada qalmalı,
+        # diff istifadəçinin commit-ini göstərməməlidir
+        base = sh(self.repo, "rev-parse", "HEAD")
+
+        def answer(prompt):
+            if "İcra edilsin" in prompt:
+                (Path(self.repo) / "user_change.txt").write_text("x\n", encoding="utf-8")
+                sh(self.repo, "add", "-A")
+                sh(self.repo, "commit", "-q", "-m", "istifadəçi commit-i")
+                return "b"
+            return "təsdiq"
+
+        cmd = f'"{sys.executable}" -c "pass"'
+        with self.fake(FAKE_MODE="extract_and_write"), \
+             mock.patch.object(ma, "find_claude", return_value=self.claude), \
+             mock.patch.object(ma, "load_config",
+                               return_value=dict(ma.DEFAULT_CONFIG, test_command=cmd)), \
+             mock.patch("builtins.input", side_effect=answer), redirect() as out:
+            ma.run(self.args())
+        branch = self.agent_branch()
+        self.assertEqual(sh(self.repo, "rev-parse", f"{branch}~1"), base)
+        self.assertNotIn("user_change.txt", out.getvalue())
+        self.assertEqual(sh(self.repo, "diff", "--name-only", f"{base}..{branch}"), "test_login.py")
+
     def test_no_test_prompt_without_commits(self):
         with self.fake(FAKE_MODE="extract"):
             # extract rejimində executor da TASKS qaytarır, fayl yazmır
@@ -969,6 +1149,26 @@ class TestFullRun(TempDirCase):
         self.assertEqual(code, 0)
         self.assertIn("dəyişiklik yoxdur", out)
         self.assertIn("Testlər: işə salınmadı", out)
+        # commit yoxdursa, agentin yaratdığı boş branch qalmır
+        self.assertIn("boş branch silindi", out)
+        self.assertEqual(sh(self.repo, "branch", "--format=%(refname:short)"), "main")
+
+    def test_log_has_metadata_and_decisions(self):
+        with self.fake(FAKE_MODE="extract_and_write"):
+            self.run_main(["b"])
+        log_file = next((self.tmp / "logs").glob("agent_*.jsonl"))
+        events = {e["event"]: e for e in map(json.loads, log_file.read_text(encoding="utf-8").splitlines())}
+        start = events["start"]
+        self.assertEqual(start["model"], ma.DEFAULT_CONFIG["model"])
+        self.assertEqual(start["claude_version"], "9.9.9 (fake Claude Code)")
+        self.assertEqual(start["prompt_version"], ma.PROMPT_VERSION)
+        self.assertEqual(len(start["transcript_sha256"]), 64)
+        self.assertEqual([d["decision"] for d in events["approved"]["decisions"]],
+                         ["approved", "auto_rejected_dangerous"])
+        self.assertTrue(all(t["evidence_ok"] for t in events["tasks"]["tasks"]))
+        body = sh(self.repo, "log", "-1", "--format=%B", self.agent_branch())
+        self.assertIn(f"Transcript-SHA256: {start['transcript_sha256']}", body)
+        self.assertIn("Approved-by: test <test@local>", body)
 
     def test_dry_run_touches_nothing(self):
         with self.fake(FAKE_MODE="extract"):
@@ -1008,6 +1208,151 @@ class TestFullRun(TempDirCase):
         with self.fake(FAKE_MODE="empty"):
             code, out = self.run_main([])
         self.assertIn("Heç bir aydın tapşırıq tapılmadı", out)
+
+
+class TestTransparencyAndLimits(TempDirCase):
+    def setUp(self):
+        super().setUp()
+        self.repo = make_repo(self.tmp / "repo")
+        self.log = ma.Logger("t", root=self.tmp)
+
+    def events(self):
+        return [json.loads(l) for l in self.log.path.read_text(encoding="utf-8").splitlines()]
+
+    def test_model_and_budget_flags(self):
+        for allowed in (None, ["Read"]):
+            with self.subTest(allowed=allowed), self.fake(FAKE_MODE="echo_args"):
+                data = ma.run_claude(self.claude, "x", 30, allowed_tools=allowed,
+                                     model="claude-test-1", max_budget_usd=2.5)
+            args = json.loads(data["result"])
+            self.assertEqual(args[args.index("--model") + 1], "claude-test-1")
+            self.assertEqual(args[args.index("--max-budget-usd") + 1], "2.5")
+
+    def test_executor_uses_stream_and_logs_tool_calls(self):
+        with self.fake(FAKE_MODE="stream_tools"), redirect():
+            res = ma.execute_tasks(self.claude, self.repo, ["A"], dict(ma.DEFAULT_CONFIG), self.log)
+        self.assertEqual(res[0]["status"], "icra edildi")
+        calls = self.events()[-1]["tool_calls"]
+        self.assertEqual(calls, [{"tool": "Read", "file_path": ".env"},
+                                 {"tool": "Grep", "pattern": "password", "path": "src"},
+                                 {"tool": "Write", "file_path": "tests/test_a.py"}])
+        self.assertNotIn("GİZLİ MƏZMUN", self.log.path.read_text(encoding="utf-8"))
+
+    def test_stream_without_result_is_error(self):
+        with self.fake(FAKE_MODE="stream_no_result"), \
+             self.assertRaisesRegex(RuntimeError, "gözlənilməz"):
+            ma.run_claude(self.claude, "x", 30, allowed_tools=["Read"])
+
+    def test_commit_trailers(self):
+        trailers = {"Agent-Run": "20261201-120000", "Model": "claude-test-1",
+                    "Transcript-SHA256": "ab" * 32, "Approved-by": "test <test@local>"}
+        sh(self.repo, "checkout", "-q", "-b", "agent/t")
+        with self.fake(FAKE_MODE="write"), redirect():
+            ma.execute_tasks(self.claude, self.repo, ["A"], dict(ma.DEFAULT_CONFIG), self.log, trailers)
+        parsed = sh(self.repo, "log", "-1", "--format=%(trailers:only,unfold)")
+        for key, value in trailers.items():
+            self.assertIn(f"{key}: {value}", parsed)
+
+    def test_same_text_tasks_see_each_other(self):
+        with self.fake(FAKE_MODE="write_prompt"), redirect():
+            ma.execute_tasks(self.claude, self.repo, ["A", "A"], dict(ma.DEFAULT_CONFIG), self.log)
+        self.assertIn("* A", (self.tmp / "prompt_0.txt").read_text(encoding="utf-8"))
+
+    def test_discard_failure_stops_remaining_tasks(self):
+        with self.fake(FAKE_MODE="write_paths", FAKE_PATHS="src/app.py"), redirect() as out, \
+             mock.patch.object(ma, "discard_changes", side_effect=RuntimeError("index.lock")):
+            res = ma.execute_tasks(self.claude, self.repo, ["A", "B", "C"],
+                                   dict(ma.DEFAULT_CONFIG), self.log)
+        self.assertEqual([r["status"] for r in res], ["rədd edildi", "icra olunmadı", "icra olunmadı"])
+        self.assertIn("index.lock", out.getvalue())
+
+    def test_claude_version(self):
+        self.assertEqual(ma.claude_version(self.claude), "9.9.9 (fake Claude Code)")
+        self.assertEqual(ma.claude_version(str(self.tmp / "yoxdur")), "?")
+
+    def test_old_logs_removed(self):
+        old = self.log.folder / "agent_old.jsonl"
+        old.write_text("{}\n", encoding="utf-8")
+        week_ago = time.time() - 8 * 86400
+        os.utime(old, (week_ago, week_ago))
+        other = self.log.folder / "qeyd.txt"
+        other.write_text("x", encoding="utf-8")
+        os.utime(other, (week_ago, week_ago))
+        self.log.write("start")
+        self.assertEqual(ma.cleanup_old_logs(self.log.folder, 0), 0)  # 0 = silinmir
+        self.assertEqual(ma.cleanup_old_logs(self.log.folder, 7), 1)
+        self.assertFalse(old.exists())
+        self.assertTrue(self.log.path.exists())
+        self.assertTrue(other.exists())  # yalnız agent_*.jsonl
+
+    def test_symlink_checked_out_as_plain_file(self):
+        # tests/link -> ../outside.txt. Edit symlink-i izləsəydi, worktree-dən kənar fayl dəyişərdi
+        blob = subprocess.run(["git", "hash-object", "-w", "--stdin"], cwd=self.repo, input="../outside.txt",
+                              capture_output=True, text=True, check=True).stdout.strip()
+        sh(self.repo, "update-index", "--add", "--cacheinfo", f"120000,{blob},tests/link")
+        sh(self.repo, "commit", "-q", "-m", "symlink")
+        with ma.agent_worktree(self.repo, "agent/t", "HEAD") as wt:
+            link = Path(wt) / "tests" / "link"
+            self.assertFalse(link.is_symlink())
+            self.assertEqual(link.read_text(encoding="utf-8"), "../outside.txt")
+            self.assertEqual(ma.changed_paths(wt), [])  # status təmiz başlayır
+            self.assertEqual(ma.tracked_symlinks(wt), frozenset({"tests/link"}))
+
+    def test_symlink_retarget_rejected(self):
+        # Agent symlink-in yerinə açılan adi faylın mətnini dəyişir: bu, linkin hədəfini dəyişir.
+        # tests/** icazəli olsa da rədd edilməlidir, əks halda branch-da kənara göstərən link yaranır.
+        blob = subprocess.run(["git", "hash-object", "-w", "--stdin"], cwd=self.repo, input="../outside.txt",
+                              capture_output=True, text=True, check=True).stdout.strip()
+        sh(self.repo, "update-index", "--add", "--cacheinfo", f"120000,{blob},tests/link")
+        sh(self.repo, "commit", "-q", "-m", "symlink")
+        with ma.agent_worktree(self.repo, "agent/t", "HEAD") as wt, \
+             self.fake(FAKE_MODE="write_paths", FAKE_PATHS="tests/link|tests/test_ok.py"), redirect() as out:
+            res = ma.execute_tasks(self.claude, wt, ["A"], dict(ma.DEFAULT_CONFIG), self.log)
+            self.assertEqual(res[0]["status"], "rədd edildi")
+            self.assertIn("tests/link: symlink dəyişdirilib", out.getvalue())
+            self.assertEqual(ma.changed_paths(wt), [])
+        self.assertEqual(sh(self.repo, "cat-file", "-p", "agent/t:tests/link"), "../outside.txt")
+
+
+class TestReviewDisplay(TempDirCase):
+    def test_diff_shown_inline_with_new_and_flagged_files(self):
+        repo = make_repo(self.tmp / "repo")
+        base = sh(repo, "rev-parse", "HEAD")
+        sh(repo, "checkout", "-q", "-b", "agent/t")
+        (Path(repo) / "tests").mkdir()
+        (Path(repo) / "tests" / "conftest.py").write_text("import os\n", encoding="utf-8")
+        (Path(repo) / "README.md").write_text("demo\ndəyişdi \x1b[2J\n", encoding="utf-8")
+        sh(repo, "add", "-A")
+        sh(repo, "commit", "-q", "-m", "agent")
+        with redirect() as out:
+            ma.show_review(repo, base, "agent/t")
+        text = out.getvalue()
+        self.assertIn("[yeni] tests/conftest.py  (DİQQƏT: pytest", text)
+        self.assertIn("[dəyişib] README.md", text)
+        self.assertIn("+import os", text)  # diff yerində
+        self.assertIn("+dəyişdi ?[2J", text)
+        self.assertNotIn("\x1b", text)
+
+    def test_long_diff_truncated(self):
+        repo = make_repo(self.tmp / "repo")
+        base = sh(repo, "rev-parse", "HEAD")
+        sh(repo, "checkout", "-q", "-b", "agent/t")
+        (Path(repo) / "test_big.py").write_text("".join(f"x{i} = {i}\n" for i in range(1000)),
+                                               encoding="utf-8")
+        sh(repo, "add", "-A")
+        sh(repo, "commit", "-q", "-m", "agent")
+        with redirect() as out:
+            ma.show_review(repo, base, "agent/t")
+        self.assertIn("sətir göstərilmədi", out.getvalue())
+        self.assertNotIn("x999 = 999", out.getvalue())
+
+
+class TestFindJsonArrayPrefersNonEmpty(unittest.TestCase):
+    def test_empty_then_real(self):
+        self.assertEqual(ma.find_json_array('Əvvəl [] sonra [{"task": "a"}]'), [{"task": "a"}])
+
+    def test_only_empty(self):
+        self.assertEqual(ma.find_json_array("yoxdur: [] və []"), [])
 
 
 class redirect:

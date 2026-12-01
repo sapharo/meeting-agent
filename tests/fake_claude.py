@@ -8,10 +8,13 @@ from pathlib import Path
 
 TASKS = [
     {"task": "Login testi yaz", "speaker": "Aynur", "assignee": "Rəşad",
-     "confidence": "yüksək", "dangerous": False},
+     "confidence": "yüksək", "dangerous": False, "evidence": "test yaz"},
     {"task": "Test bazasını təmizlə", "speaker": "Aynur", "assignee": None,
-     "confidence": "orta", "dangerous": True},
+     "confidence": "orta", "dangerous": True, "evidence": "test yaz"},
 ]
+
+# Executor real CLI kimi stream-json ilə çağırılır: hər sətir bir hadisə, sonda "result"
+STREAM = "stream-json" in sys.argv
 
 
 def counter() -> int:
@@ -23,12 +26,24 @@ def counter() -> int:
 
 
 def reply(result, **extra):
-    print(json.dumps({"result": result, "is_error": False, "total_cost_usd": 0.0, **extra}))
+    data = {"result": result, "is_error": False, "total_cost_usd": 0.0, **extra}
+    if STREAM:
+        data = {"type": "result", **data}
+    print(json.dumps(data))
+
+
+def tool_use(name, **params):
+    print(json.dumps({"type": "assistant", "message": {"content": [
+        {"type": "text", "text": "..."},
+        {"type": "tool_use", "name": name, "input": params}]}}))
 
 
 def main():
     sys.stdin.reconfigure(encoding="utf-8")
     sys.stdout.reconfigure(encoding="utf-8")
+    if "--version" in sys.argv:
+        print("9.9.9 (fake Claude Code)")
+        return
     prompt = sys.stdin.read()
     mode = os.environ.get("FAKE_MODE", "extract")
     executing = "--allowedTools" in sys.argv
@@ -91,6 +106,18 @@ def main():
         if n == 0:
             sys.exit(1)
         reply("ok")
+    elif mode == "stream_tools":
+        tool_use("Read", file_path=".env")
+        tool_use("Grep", pattern="password", path="src")
+        tool_use("Write", file_path="tests/test_a.py", content="GİZLİ MƏZMUN")
+        print("bu sətir JSON deyil")  # oxunmayan sətirlər ötürülür
+        Path("tests").mkdir(exist_ok=True)
+        Path("tests/test_a.py").write_text("x\n", encoding="utf-8")
+        reply("yazıldı")
+    elif mode == "stream_no_result":
+        tool_use("Read", file_path="a.py")
+    elif mode == "ansi_summary":
+        reply("\x1b[2J\x1b[H\rsaxta sətir: hər şey təsdiqləndi")
     elif mode == "nothing":
         reply("Bu test artıq var, heç nə dəyişmədim.")
     else:

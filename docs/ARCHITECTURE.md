@@ -18,9 +18,9 @@ Sürət, rahatlıq və xərc bu ikisindən sonra gəlir. İkisindən biri təmin
 
 | Hissə | Status |
 |---|---|
-| `meeting_agent.py`: transkript → tapşırıqlar → təsdiq → ayrıca worktree-də icra → diff təsdiqindən sonra testlər | hazır, 110 regression testi |
-| Claude Code plugin-i: `/meeting-agent:qa-meeting`, `qa-executor`, təhlükəli əmr hook-u | hazır, 6 hook testi (~70 əmr nümunəsi); skill skriptin təhlükəsizlik addımlarını hələ işlətmir (bölmə 13) |
-| Eval: `evals/cases/` | 1 nümunə case |
+| `meeting_agent.py`: transkript → tapşırıqlar → təsdiq → ayrıca worktree-də icra → diff təsdiqindən sonra testlər | hazır, 139 regression testi (CI: Windows + Linux) |
+| Claude Code plugin-i: `/meeting-agent:qa-meeting`, `qa-executor`, təhlükəli əmr hook-u | **experimental**: skill skriptin qorumalarını hələ işlətmir, yalnız əl ilə çağırılır (bölmə 13); 6 hook testi (~70 əmr nümunəsi) |
+| Eval: `evals/cases/` | 2 nümunə case, runner hələ yoxdur (bölmə 12a) |
 | Səs girişi (STT), görüş botu | yoxdur |
 | Backend (API, DB, workflow) | yoxdur, bu sənəddəki hədəfdir |
 
@@ -149,20 +149,31 @@ RECEIVED → STORED → TRANSCRIBED → EXTRACTED → AWAITING_APPROVAL → EXEC
   - executor yalnız `Read, Edit, Write, Glob, Grep` alır: Bash/PowerShell və MCP yoxdur;
   - executor istifadəçinin işçi qovluğunda yox, ayrıca müvəqqəti git worktree-də işləyir. Worktree iş bitəndə silinir. Proses zorla dayandırılıbsa, növbəti işləmə qalıqları silir. İşləyən prosesin worktree-si OS fayl kilidi ilə qorunur: proses ölsə, kilid özü buraxılır;
   - setup və test əmrləri timeout olanda bütün proses ağacı ilə dayandırılır;
-  - **fayl yolu siyasəti:** executor yalnız `allowed_paths`-a (default: test qovluqları və test faylları) uyğun faylları dəyişə bilər. Git/CI ayarları, `.claude/`, `CLAUDE.md`, IDE ayarları və `.env*` həmişə qadağandır. Fayl silmək və ignore edilən fayl yaratmaq da qadağandır. Pozuntu olarsa, tapşırığın bütün dəyişiklikləri atılır;
-  - test faylı da koddur: testlər yalnız diff göstərildikdən və insan "təsdiq" yazdıqdan sonra işə düşür;
+  - `--restricted` (extraction və executor): fayl alətləri yalnız işçi qovluqda işləyir, user/project/local Claude ayarları (hədəf repo-nun `.claude/` hook-ları, istifadəçinin plugin-ləri) yüklənmir;
+  - agentin git əmrlərində git hook-ları söndürülür (`core.hooksPath` boş qovluğa yönəldilir, commit-də `--no-verify`). Hook-lar agentin fayllarını insan təsdiqindən əvvəl icra edərdi;
+  - baza commit-i (SHA) işləmənin əvvəlində sabitlənir: worktree və təsdiqlənən diff ondan qurulur;
+  - ekrana çıxan model, agent və test mətnləri control simvollarından təmizlənir (terminal injection). Log-a xam mətn yazılır;
+  - **fayl yolu siyasəti:** executor yalnız `allowed_paths`-a (default: test qovluqları və test faylları) uyğun faylları dəyişə bilər. Bunlar həmişə qadağandır: git/CI ayarları, `.claude/`, `CLAUDE.md`, IDE ayarları, `.env*`, paket manifestləri və build/test runner config-ləri (`package.json`, `pom.xml`, `pytest.ini`...). Fayl silmək və ignore edilən fayl yaratmaq da qadağandır. Pozuntu olarsa, tapşırığın bütün dəyişiklikləri atılır;
+  - symlink-lər worktree-də adi fayl kimi açılır (`core.symlinks=false`): Edit symlink vasitəsilə worktree-dən kənar fayla yaza bilməz. Həmin faylın mətnini dəyişmək linkin hədəfini dəyişərdi (branch checkout olanda kənara göstərən link yaranardı), ona görə izlənən symlink-lərin (mode 120000) dəyişməsi həmişə rədd edilir;
+  - test faylı da koddur: testlər yalnız diff yerində göstərildikdən və insan "təsdiq" yazdıqdan sonra işə düşür;
+  - model sabitdir (`model`), hər Claude çağırışının xərci limitlidir (`max_budget_usd`);
+  - model `dangerous` sahəsini verməyibsə, bu təhlükəsiz sayılmır (fail-closed): açıq təsdiq tələb olunur;
   - təhlükəli əmrlər hook ilə bloklanır. Hook əlavə qatdır, təhlükəsizlik sərhədi deyil: shell-in hər yazılışını tutmaq mümkün deyil;
   - push, merge və deploy yalnız insan tərəfindən edilir.
 - **Sirlər:** yalnız secret manager-də. Repo-da, log-da və LLM promptunda sirr olmur.
-- **CI:** `ruff`, `mypy --strict`, `pytest`, `pip-audit`, `trivy`, eval qapısı (keyfiyyət düşsə merge bloklanır).
+- **CI:** indi Windows və Linux-da, Python 3.11 və 3.13 ilə `unittest` işləyir (`.github/workflows/tests.yml`). Hədəf: `ruff`, `mypy --strict`, `pip-audit`, `trivy`, eval qapısı (keyfiyyət düşsə merge bloklanır).
 - **Asılılıqlar:** minimal saxlanılır. Hər yeni paket əlavə olunmazdan əvvəl yoxlanılır.
 
 ### Şəffaflıq
-- **Mənbə izi:** hər çıxarılan tapşırıq transkriptdəki cümləyə və vaxt nişanına bağlanır. "Agent bunu haradan götürdü?" sualının cavabı həmişə görünür.
-- **Audit log:** hər təsdiq, icra və data oxunuşu yalnız əlavə edilən (append-only) cədvələ yazılır, kim etdiyi ilə birlikdə.
+- **Mənbə izi:** hər çıxarılan tapşırıq transkriptdəki cümləyə və vaxt nişanına bağlanır. "Agent bunu haradan götürdü?" sualının cavabı həmişə görünür. İndiki skriptdə: model `evidence` sitatı verir, skript onun transkriptdə olduğunu yoxlayır, tapılmasa açıq təsdiq tələb olunur. Vaxt nişanı hələ yoxdur.
+- **Audit log:** hər təsdiq, icra və data oxunuşu yalnız əlavə edilən (append-only) cədvələ yazılır, kim etdiyi ilə birlikdə. İndiki skriptdə (JSONL):
+  - hər tapşırıq üzrə qərar: təsdiqləndi, düzəldildi (orijinal → yeni), keçildi, avtomatik rədd edildi, təsdiqlənmədi;
+  - executor-un hər alət çağırışı: oxunan, yazılan, axtarılan yollar, məzmunsuz.
 - **Versiyalar:** hər nəticəyə model, prompt versiyası və xərc yazılır. Eyni görüşün nəticəsi sonradan izah edilə bilir.
+  - İndiki skriptin log-unda: model, Claude Code versiyası, `PROMPT_VERSION` (promptların hash-i), transkriptin SHA-256-sı.
+  - Commit trailer-ləri: `Agent-Run`, `Model`, `Prompt-Version`, `Transcript-SHA256`, `Approved-by`.
 - **Görüşdə razılıq:** bot görüşə qoşulanda özünü təqdim edir. İştirakçılar yazının aparıldığını bilir.
-- **Saxlama müddəti:** audio N gündən, transkript M gündən sonra avtomatik silinir (N və M komanda ilə razılaşdırılacaq). İştirakçı öz datasının silinməsini istəyə bilər.
+- **Saxlama müddəti:** audio N gündən, transkript M gündən sonra avtomatik silinir (N və M komanda ilə razılaşdırılacaq). İştirakçı öz datasının silinməsini istəyə bilər. İndiki skriptdə log-lar `log_retention_days` (default 30) gündən sonra silinir.
 - **Xərc görünür:** hər görüşün xərci log-da və hesabatda göstərilir.
 
 ## 9. Sürət
@@ -226,14 +237,22 @@ meeting-agent/
 - Audio və transkript nə qədər saxlanılacaq (N, M)?
 - Jira, yoxsa Azure DevOps?
 - Kod icrası (Faza C) şirkətin öz infrastrukturunda olmalıdır, yoxsa hosted sandbox (Claude Managed Agents) qəbul edilir?
-- **Skill və skript necə birləşsin?** Variantlar:
-  - skill transkripti çıxarıb söhbətdə təsdiq alır, icranı tam skriptə verir (`qa-executor` silinir);
-  - skript yalnız git addımlarını verir, faylları `qa-executor` worktree-də yazır.
-- **Skriptin əmr sətri:** subkomandalara (`run`, `execute`, `test`) keçilsinmi, köhnə format saxlanılsınmı?
-- Log-lar (`logs/*.jsonl`) görüş məzmununu saxlayır: nə qədər saxlanılsın, avtomatik silinsinmi?
+- **Skill və skript necə birləşsin?** Tövsiyə olunan və e2e-dən sonra baxılacaq variant: skill tapşırıqları çıxarıb chat-da təsdiq alır, `tasks.json` yazır, icranı `meeting_agent.py execute --tasks tasks.json` görür (`qa-executor` silinir). Bununla bütün qorumalar bir yerdə, skriptdə qalır. Bu, CLI subkomandaları (`extract`, `execute`, `test`) qərarı ilə birlikdə verilir; CI və Faza C-dəki Slack təsdiqi də eyni subkomandaları işlədəcək.
+- Log saxlama müddəti (`log_retention_days`, indi default 30 gün) komanda ilə təsdiqlənməlidir.
+
+## 12a. E2E-dən sonra (backlog)
+İlk e2e işləməsi bitənə qədər bunlar başlanmır (prioritet sırası ilə):
+1. **CLI subkomandaları və skill-in skriptə keçməsi** (bölmə 12).
+2. **Eval runner** (`evals/run.py`): `expected.json` ilə müqayisə; precision/recall; `must_not_extract` və `dangerous` tutulması 100% olmalıdır. Faza A-nın əsas metrikası budur.
+3. **Ortaq extraction sxemi:** bir JSON schema faylı; skript də qərarları, açıq sualları və riskləri çıxarsın (eval faylları bunları gözləyir).
+4. **Task profile-ları (universallıq):** test yazmaq, SQL yoxlama, API test, test case sənədi, bug report, Gauge. Hər profil: prompt şablonu, `allowed_paths` və alətlər. Extraction hər tapşırığa `type` verir, icra profilə görə gedir.
+5. **Promptlar ayrıca fayllarda:** versiya nömrəsi ilə `prompts/*.md`, dil config-dən seçilir.
+6. **Transkript adapterləri:** Teams/Zoom `.vtt` (Faza B-dən əvvəl ən ucuz addım).
+7. **Paketlərə bölmə:** `extract/`, `policy/`, `sandbox/`, `runner/` (yalnız stdlib qaydası qalır).
+8. **Sənədin bölünməsi:** indiki vəziyyət burada qalır, gələcək plan (Temporal, pgvector, S3) `roadmap.md`-yə, qərarlar `docs/adr/`-ə köçür.
 
 ## 13. Bilinən məhdudiyyətlər
-- **Skill skriptdən geri qalır.** `/qa-meeting` hələ istifadəçinin işçi qovluğunda branch açır, testləri hər tapşırıqdan sonra təsdiqsiz işə salır və fayl yolu siyasətini tətbiq etmir. Skriptin qorumaları skill-də yoxdur, birləşmə yolu açıq sualdır (bölmə 12). Skill real Claude ilə başdan sona işlədilməyib, yalnız hook-u test olunub.
+- **Skill experimental-dır, skriptdən geri qalır.** `/qa-meeting` hələ istifadəçinin işçi qovluğunda branch açır, `git add -A` edir (`.env` də commit oluna bilər), testləri hər tapşırıqdan sonra təsdiqsiz işə salır, fayl yolu siyasəti, `--restricted` və git hook-larının söndürülməsi yoxdur. Bölmə 0-a görə bu formada buraxılmır. Müvəqqəti olaraq yalnız əl ilə çağırılır (`disable-model-invocation`), README-də experimental kimi işarələnib. Birləşmə yolu açıq sualdır (bölmə 12). Skill real Claude ilə başdan sona işlədilməyib, yalnız hook-u test olunub.
 - **Test faylı da koddur.** Testlər yalnız insan təsdiqindən sonra işə düşür, amma bu, kompüterdə icra olunur. Avtomatik test (insansız) yalnız konteyner executor ilə (Faza C) mümkündür.
 - **Asılılıqlar hər işləmədə yenidən qurulur** (`setup_command`, paket menecerinin cache-i ilə). Sürətləndirmə variantları və onların riski: README, "Diqqətdə saxlanılan məsələ". Qayda: agentin icra etdiyi kod sonrakı işləmələrin işlətdiyi heç nəyə (cache, istifadəçinin mühiti) yaza bilməz.
 - **Worktree-nin qalan kənar halları:**
@@ -242,6 +261,7 @@ meeting-agent/
   - böyük repo-da tam ikinci checkout disk və vaxt aparır;
   - Windows-da temp yolu əlavə olunduğu üçün 260 simvol limiti aşıla bilər (`core.longpaths` yoxdursa);
   - temp qovluğu (`TMP`) işləmələr arasında dəyişsə, köhnə qalıq worktree avtomatik tapılmır, `git worktree prune` ilə əl ilə təmizlənir.
-- **Commit mesajına executor-un xülasəsi yazılır.** Executor `Read` ilə repo-dakı `.env` faylını oxuyub xülasəyə yaza bilər. Sirləri repo-da saxlamamaq əsas qorumadır.
+- **Commit mesajına executor-un xülasəsi yazılır.** Executor `Read` ilə worktree-dəki izlənən `.env` faylını oxuyub xülasəyə yaza bilər. Əsas qoruma sirləri repo-da saxlamamaqdır. Belə oxunuş indi log-dakı `tool_calls`-da görünür.
 - **Fayl yolu siyasəti fayl adına baxır, məzmuna yox.** İcazəli test faylının içində zərərli kod ola bilər, ona görə testlərdən əvvəl diff-ə baxmaq lazımdır.
-- Agentin branch-ı commit olmasa da qalır (boş branch). Əl ilə silinir.
+- **Mənbə sitatı yoxlaması hərfidir:** model sitatı bir az dəyişsə (iki sətri birləşdirsə, sözü düzəltsə), sitat "tapılmadı" sayılır və əlavə təsdiq istənir. Bu, ehtiyatlı tərəfə səhvdir.
+- **Repo tarixçəsində köhnə agent log-u var:** `agent_log_20261121-1539.txt` (görüş məzmunu ilə) əvvəlki commit-ə düşüb. İndi repo-dan çıxarılıb, lokal `logs/`-a köçürülüb, amma git tarixçəsində qalır. Tarixçədən silmək (`git filter-repo`) istifadəçinin qərarıdır.
