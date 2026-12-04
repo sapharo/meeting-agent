@@ -1,14 +1,14 @@
 {
-  "name": "meeting-agent",
+  "name": "qa-agent",
   "owner": {
     "name": "sapharo"
   },
   "plugins": [
     {
-      "name": "meeting-agent",
+      "name": "qa-agent",
       "source": "./",
-      "description": "QA meeting agent"
+      "description": "QA agent: lokal Claude Code-da test işlərini görür"
     }
   ],
-  "description": "QA meeting agent plugin"
+  "description": "QA agent plugin"
 }

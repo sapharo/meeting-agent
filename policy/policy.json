@@ -1,0 +1,40 @@
+{
+  "$comment": "Fayl yolu siyasətinin TƏK mənbəyi. Python (meeting_agent.py) bunu birbaşa oxuyur, hook-lar üçün hooks/policy/generated.ts yaradılır: python scripts/gen_policy.py. Dəyişəndən sonra python scripts/check.py işlədin. Glob: yol repo kökünə nisbətəndir, '/' ilə; '**/' istənilən sayda qovluq, '*' və '?' '/'-dan keçmir; böyük/kiçik hərf fərq etmir.",
+  "version": 1,
+  "allowed_paths_default": [
+    "**/tests/**",
+    "**/test/**",
+    "**/specs/**",
+    "**/spec/**",
+    "**/__tests__/**",
+    "**/test_*.py",
+    "**/*_test.*",
+    "**/*.test.*",
+    "**/*.spec.*",
+    "**/*.spec"
+  ],
+  "forbidden_paths": [
+    "**/.git/**", "**/.gitignore", "**/.gitattributes", "**/.gitmodules",
+    "**/.githooks/**", "**/.husky/**", "**/.github/**", "**/.gitlab-ci.yml",
+    "**/.claude/**", "**/CLAUDE.md", "**/CLAUDE.local.md", "**/.mcp.json",
+    "**/.vscode/**", "**/.idea/**",
+    "**/.env*",
+    "**/package.json", "**/package-lock.json", "**/npm-shrinkwrap.json", "**/yarn.lock",
+    "**/pnpm-lock.yaml", "**/.npmrc", "**/.yarnrc*", "**/.pnpmfile.cjs",
+    "**/pom.xml", "**/build.gradle*", "**/settings.gradle*", "**/gradle.properties",
+    "**/gradlew*", "**/manifest.json",
+    "**/pyproject.toml", "**/setup.py", "**/setup.cfg", "**/requirements*.txt", "**/Pipfile*",
+    "**/poetry.lock", "**/uv.lock", "**/pytest.ini", "**/tox.ini", "**/noxfile.py",
+    "**/Makefile", "**/*.csproj",
+    "**/jest.config.*", "**/vitest.config.*", "**/playwright.config.*", "**/cypress.config.*",
+    "**/karma.conf.*", "**/babel.config.*", "**/.babelrc*", "**/tsconfig*.json"
+  ],
+  "secret_read_paths": [
+    "**/.env*", "**/*.pem", "**/*.key", "**/*.p12", "**/*.pfx", "**/*.jks", "**/*.keystore",
+    "**/id_rsa*", "**/id_ecdsa*", "**/id_ed25519*", "**/.npmrc", "**/.netrc",
+    "**/.git-credentials", "**/.aws/**", "**/.ssh/**"
+  ],
+  "review_flags": {
+    "**/conftest.py": "pytest bu faylı avtomatik yükləyir"
+  }
+}

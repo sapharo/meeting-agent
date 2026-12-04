@@ -1,9 +1,10 @@
-# Meeting Agent: arxitektura
+# qa-agent: arxitektura
 
 > Bu sənəd layihənin hədəf arxitekturası, mərhələli plan və qəbul edilmiş qərarlardır.
 > Yeni qərar veriləndə bu faylı yeniləyin, yuxarıdakı tarixi dəyişin.
+> Qorumaların siyahısı və gücü ayrıca sənəddədir: [SECURITY.md](../SECURITY.md).
 >
-> Son yenilənmə: 2026-12-01
+> Son yenilənmə: 2026-12-04
 
 ## 0. Əsas qayda: təhlükəsizlik və şəffaflıq birinci prioritetdir
 
@@ -18,11 +19,39 @@ Sürət, rahatlıq və xərc bu ikisindən sonra gəlir. İkisindən biri təmin
 
 | Hissə | Status |
 |---|---|
-| `meeting_agent.py`: transkript → tapşırıqlar → təsdiq → ayrıca worktree-də icra → diff təsdiqindən sonra testlər | hazır, 139 regression testi (CI: Windows + Linux) |
-| Claude Code plugin-i: `/meeting-agent:qa-meeting`, `qa-executor`, təhlükəli əmr hook-u | **experimental**: skill skriptin qorumalarını hələ işlətmir, yalnız əl ilə çağırılır (bölmə 13); 6 hook testi (~70 əmr nümunəsi) |
+| `meeting_agent.py`: transkript → tapşırıqlar → təsdiq → ayrıca worktree-də icra → diff təsdiqindən sonra testlər | hazır |
+| `qa-agent` plugin-i: infrastruktur və qorumalar (əmr hook-u; QA rejimində fayl, sirr və Bash guard-ları; `qa-executor`; `qa_detect` aləti) | hazır; `python scripts/check.py` + CI (Windows + Linux) |
+| Plugin skill-ləri: `run`, `write`, `meeting` (experimental) | hazır, avtomatik regression ilə; real layihədə e2e hələ edilməyib |
 | Eval: `evals/cases/` | 2 nümunə case, runner hələ yoxdur (bölmə 12a) |
 | Səs girişi (STT), görüş botu | yoxdur |
 | Backend (API, DB, workflow) | yoxdur, bu sənəddəki hədəfdir |
+
+## 1a. İstiqamət (qərar: 2026-12-04)
+
+Layihə görüş agentindən **ümumi QA agentinə** çevrilir. Hədəf: istənilən QA onu öz lokal Claude Code-una bir əmrlə qoşur və testlərini işlədir. Ona görə:
+- **Mərkəzdə Claude Code plugin-i dayanır** (`qa-agent`). QA-dan Python və ya əlavə quraşdırma tələb olunmur.
+- **Qorumalar hook-dadır,** yəni hər QA-da avtomatik işləyir: fayl yolu siyasəti, sirrlər, əmrlər. Siyasətin tək mənbəyi `policy/policy.json`-dur.
+- **Dəstəklənən stack:** Gauge, Maven, Selenium. Framework repo-dan avtomatik tanınır.
+- **`meeting_agent.py` qalır**, amma avtomatlaşdırma və CI üçün ayrıca yoldur.
+- **Aşağıdakı backend və bot planları (Faza B, C) təxirə salınır.** Plugin hazır olana qədər onlara baxılmır.
+
+Plugin planı:
+1. ✔ İnfrastruktur:
+   - siyasətin tək mənbəyi;
+   - QA rejimində fayl yolu və sirr guard-ları;
+   - `scripts/check.py` və CI;
+   - `SECURITY.md`.
+2. ✔ `run` skill-i:
+   - Gauge (`mvn gauge:execute`, `gauge run`), Maven (`mvn test`), Selenium UI testlərinin analizi;
+   - framework-ü `qa_detect` aləti kodla tanıyır, əmrlər koddakı şablonlardır;
+   - QA rejimində Bash icazəli siyahı ilə məhdudlaşdırılır.
+3. ✔ `write` skill-i: Gauge spec-ləri, Java addımları, Page Object üslubu. Plan, təsdiq, yazmaq, diff, təsdiq, test.
+   - **Qərar (planda worktree idi):** QA-nın öz işçi qovluğunda yazılır, commit edilmir.
+   - Səbəb: yazma kodla yalnız test yollarına məhdudlaşdırılıb, hər şey git ilə geri qaytarılır, QA dəyişikliyi dərhal IDE-də görür.
+   - Worktree izolyasiyası `meeting_agent.py`-də (avtomatik, insansız axın) qalır.
+4. ✔ `meeting` skill-i yeni karkasa keçdi: tapşırıq hərfi sitatla, sitat yoxlanılır, icra `write` addımları ilə, branch və commit yoxdur.
+5. ✔ QA üçün qısa README. Python skripti `docs/PYTHON_SCRIPT.md`-yə, inkişaf `docs/DEVELOPMENT.md`-yə köçdü.
+6. Növbəti: real Gauge/Maven/Selenium layihəsində e2e yoxlama.
 
 ## 2. Mərhələli plan
 
@@ -161,7 +190,7 @@ RECEIVED → STORED → TRANSCRIBED → EXTRACTED → AWAITING_APPROVAL → EXEC
   - təhlükəli əmrlər hook ilə bloklanır. Hook əlavə qatdır, təhlükəsizlik sərhədi deyil: shell-in hər yazılışını tutmaq mümkün deyil;
   - push, merge və deploy yalnız insan tərəfindən edilir.
 - **Sirlər:** yalnız secret manager-də. Repo-da, log-da və LLM promptunda sirr olmur.
-- **CI:** indi Windows və Linux-da, Python 3.11 və 3.13 ilə `unittest` işləyir (`.github/workflows/tests.yml`). Hədəf: `ruff`, `mypy --strict`, `pip-audit`, `trivy`, eval qapısı (keyfiyyət düşsə merge bloklanır).
+- **CI:** indi Windows və Linux-da, Python 3.11 və 3.13 ilə `python scripts/check.py` işləyir: Python testləri, `claude plugin validate` (TypeScript daxil) və hook testləri. Claude Code versiyası sabitlənib (`.github/workflows/tests.yml`). Hədəf: `ruff`, `mypy --strict`, `pip-audit`, `trivy`, eval qapısı (keyfiyyət düşsə merge bloklanır).
 - **Asılılıqlar:** minimal saxlanılır. Hər yeni paket əlavə olunmazdan əvvəl yoxlanılır.
 
 ### Şəffaflıq
@@ -252,9 +281,13 @@ meeting-agent/
 8. **Sənədin bölünməsi:** indiki vəziyyət burada qalır, gələcək plan (Temporal, pgvector, S3) `roadmap.md`-yə, qərarlar `docs/adr/`-ə köçür.
 
 ## 13. Bilinən məhdudiyyətlər
-- **Skill experimental-dır, skriptdən geri qalır.** `/qa-meeting` hələ istifadəçinin işçi qovluğunda branch açır, `git add -A` edir (`.env` də commit oluna bilər), testləri hər tapşırıqdan sonra təsdiqsiz işə salır, fayl yolu siyasəti, `--restricted` və git hook-larının söndürülməsi yoxdur. Bölmə 0-a görə bu formada buraxılmır. Müvəqqəti olaraq yalnız əl ilə çağırılır (`disable-model-invocation`), README-də experimental kimi işarələnib. Birləşmə yolu açıq sualdır (bölmə 12). Skill real Claude ilə başdan sona işlədilməyib, yalnız hook-u test olunub.
+- **Skill-lər real layihədə başdan sona (e2e) yoxlanılmayıb.**
+  - Kodla tətbiq olunan qorumalar avtomatik testlərlə yoxlanılıb: QA rejimində fayl, sirr və Bash guard-ları, `qa_detect`.
+  - Skill-lərin addımları isə prompt-dur. Plan və diff təsdiqi yumşaq qaydadır, ona görə ilk real istifadədə diqqətlə izlənməlidir.
+  - `meeting` experimental-dır və yalnız əl ilə çağırılır (`disable-model-invocation`).
+- **Plugin-də `write` QA-nın işçi qovluğunda yazır, worktree və git hook-larının söndürülməsi yoxdur.** Commit edilmədiyi üçün git hook-ları agentin faylları üzərində işə düşmür. Qərar və səbəbi: bölmə 1a, 3-cü bənd.
 - **Test faylı da koddur.** Testlər yalnız insan təsdiqindən sonra işə düşür, amma bu, kompüterdə icra olunur. Avtomatik test (insansız) yalnız konteyner executor ilə (Faza C) mümkündür.
-- **Asılılıqlar hər işləmədə yenidən qurulur** (`setup_command`, paket menecerinin cache-i ilə). Sürətləndirmə variantları və onların riski: README, "Diqqətdə saxlanılan məsələ". Qayda: agentin icra etdiyi kod sonrakı işləmələrin işlətdiyi heç nəyə (cache, istifadəçinin mühiti) yaza bilməz.
+- **Asılılıqlar hər işləmədə yenidən qurulur** (`setup_command`, paket menecerinin cache-i ilə). Sürətləndirmə variantları və onların riski: docs/PYTHON_SCRIPT.md, "Diqqətdə saxlanılan məsələ". Qayda: agentin icra etdiyi kod sonrakı işləmələrin işlətdiyi heç nəyə (cache, istifadəçinin mühiti) yaza bilməz.
 - **Worktree-nin qalan kənar halları:**
   - `worktree add` istifadəçinin `post-checkout` hook-unu işə salır (məs. husky `npm install` başlada bilər);
   - Git LFS faylları yenidən endirilir;

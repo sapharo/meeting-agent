@@ -41,6 +41,10 @@ else:
 # Log-lar həmişə skriptin yanında yaranır: hansı qovluqdan işə salınmasından asılı deyil
 LOG_ROOT = Path(__file__).resolve().parent
 
+# Fayl yolu siyasətinin tək mənbəyi (hook-lar da eyni faylın surətini işlədir)
+POLICY = json.loads((Path(__file__).resolve().parent / "policy" / "policy.json")
+                    .read_text(encoding="utf-8"))
+
 DEFAULT_CONFIG = {
     # Model sabitlənir: CLI-nin default modeli dəyişsə də nəticə səssizcə dəyişməsin.
     # Dəyişiklik yalnız eval nəticəsinə əsasən edilir (ARCHITECTURE.md, bölmə 5).
@@ -63,18 +67,7 @@ DEFAULT_CONFIG = {
     # Executor yalnız bu yollara uyğun faylları yarada və dəyişə bilər (repo kökünə nisbətən,
     # böyük/kiçik hərf fərq etmir). `**` istənilən sayda qovluq, `*` qovluq daxilində istənilən
     # ad deməkdir. Uyğun gəlməyən dəyişiklik olarsa, tapşırıq commit olunmadan atılır.
-    "allowed_paths": [
-        "**/tests/**",
-        "**/test/**",
-        "**/specs/**",
-        "**/spec/**",
-        "**/__tests__/**",
-        "**/test_*.py",
-        "**/*_test.*",
-        "**/*.test.*",
-        "**/*.spec.*",
-        "**/*.spec",
-    ],
+    "allowed_paths": list(POLICY["allowed_paths_default"]),
     # Regex-lər (böyük/kiçik hərf fərq etmir). Azərbaycan şəkilçiləri üçün çoxu söz
     # başlanğıcına görədir: "sil" -> "silin", "prod" -> "prodda". İstisnalar:
     # "product", "produce", "dropdown", "push bildirişi" kimi adi QA sözləri.
@@ -101,33 +94,13 @@ DEFAULT_CONFIG = {
     ],
 }
 
-# allowed_paths-a uyğun gəlsə belə HƏMİŞƏ qadağandır və config ilə dəyişdirilmir.
-FORBIDDEN_PATHS = (
-    # git və CI ayarları
-    "**/.git/**", "**/.gitignore", "**/.gitattributes", "**/.gitmodules",
-    "**/.githooks/**", "**/.husky/**", "**/.github/**", "**/.gitlab-ci.yml",
-    # agent və IDE ayarları: avtomatik icra olunan kod və ya sonrakı tapşırıqlara düşən promptlar
-    "**/.claude/**", "**/CLAUDE.md", "**/CLAUDE.local.md", "**/.mcp.json",
-    "**/.vscode/**", "**/.idea/**",
-    # sirlər
-    "**/.env*",
-    # paket manifestləri və build/test runner konfiqurasiyaları: setup zamanı kod icra edir
-    # (postinstall, plugin-lər) və ya testlərin necə işlədiyini dəyişir
-    "**/package.json", "**/package-lock.json", "**/npm-shrinkwrap.json", "**/yarn.lock",
-    "**/pnpm-lock.yaml", "**/.npmrc", "**/.yarnrc*", "**/.pnpmfile.cjs",
-    "**/pom.xml", "**/build.gradle*", "**/settings.gradle*", "**/gradle.properties",
-    "**/gradlew*", "**/manifest.json",
-    "**/pyproject.toml", "**/setup.py", "**/setup.cfg", "**/requirements*.txt", "**/Pipfile*",
-    "**/poetry.lock", "**/uv.lock", "**/pytest.ini", "**/tox.ini", "**/noxfile.py",
-    "**/Makefile", "**/*.csproj",
-    "**/jest.config.*", "**/vitest.config.*", "**/playwright.config.*", "**/cypress.config.*",
-    "**/karma.conf.*", "**/babel.config.*", "**/.babelrc*", "**/tsconfig*.json",
-)
+# allowed_paths-a uyğun gəlsə belə HƏMİŞƏ qadağandır və config ilə dəyişdirilmir:
+# git/CI ayarları, agent və IDE ayarları (avtomatik icra olunan kod və ya promptlar), sirlər,
+# paket manifestləri və build/test runner konfiqurasiyaları (setup zamanı kod icra edir)
+FORBIDDEN_PATHS = tuple(POLICY["forbidden_paths"])
 
 # İcazəlidir, amma diff-də ayrıca xəbərdarlıqla göstərilir
-REVIEW_FLAGS = {
-    "**/conftest.py": "pytest bu faylı avtomatik yükləyir",
-}
+REVIEW_FLAGS: dict[str, str] = dict(POLICY["review_flags"])
 REVIEW_DIFF_LINES = 400
 
 EXTRACT_PROMPT = """Aşağıdakı görüş transkriptindən yalnız AYDIN şəkildə verilmiş QA tapşırıqlarını çıxar.

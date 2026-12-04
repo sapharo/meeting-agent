@@ -7,8 +7,14 @@ on:
 permissions:
   contents: read
 
+env:
+  # Plugin API-si versiyalar arasında dəyişə bilir: versiya sabitlənir, yeniləmə bilərəkdən edilir
+  CLAUDE_CODE_VERSION: "2.1.336"
+  DISABLE_AUTOUPDATER: "1"
+  CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"
+
 jobs:
-  unittest:
+  check:
     # Fayl kilidi (msvcrt / fcntl) və proses ağacının dayandırılması (taskkill / killpg)
     # OS-ə görə fərqli işləyir, ona görə hər ikisində yoxlanılır
     strategy:
@@ -22,8 +28,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Claude Code (yalnız plugin validate və test üçün, hesab girişi lazım deyil)
+        run: npm install -g "@anthropic-ai/claude-code@${{ env.CLAUDE_CODE_VERSION }}"
       - name: git identity (testlər müvəqqəti repo-larda commit edir)
         run: |
           git config --global user.name ci
           git config --global user.email ci@localhost
-      - run: python -m unittest discover -s tests -v
+      - name: Bütün regression yoxlamaları
+        run: python scripts/check.py

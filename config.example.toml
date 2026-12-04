@@ -20,5 +20,5 @@ setup_timeout_sec = 900
 # Log-larda görüş məzmunu var: bu qədər gündən köhnə log-lar silinir (0 = silinmir)
 log_retention_days = 30
 # Executor yalnız bu yollara uyğun faylları dəyişə bilər (repo kökünə nisbətən, `**` = istənilən
-# sayda qovluq). Verilməsə, default siyahı işlənir (README, "Fayl yolu siyasəti").
+# sayda qovluq). Verilməsə, default siyahı işlənir (docs/PYTHON_SCRIPT.md, "Fayl yolu siyasəti").
 # allowed_paths = ["**/tests/**", "**/*.spec"]

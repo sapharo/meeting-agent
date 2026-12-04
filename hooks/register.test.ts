@@ -79,6 +79,7 @@ const ALLOWED = [
 
 for (const tool of ['Bash', 'PowerShell'] as const) {
   test(`${tool}: hər yerdə bloklanan əmrlər`, async ($, on) => {
+    on('agent.list', () => ({ value: [] }) as never) // sub-1 adi (qa-executor olmayan) subagent-dir
     on('tool.call', () => ({ result: 'ran' }) as never)
     for (const command of BLOCKED_EVERYWHERE) {
       for (const agentId of [undefined, 'sub-1']) {
@@ -90,6 +91,7 @@ for (const tool of ['Bash', 'PowerShell'] as const) {
   })
 
   test(`${tool}: əsas söhbətdə icazəli, subagent-də bloklanan əmrlər`, async ($, on) => {
+    on('agent.list', () => ({ value: [] }) as never) // sub-1 adi (qa-executor olmayan) subagent-dir
     on('tool.call', () => ({ result: 'ran' }) as never)
     for (const command of BLOCKED_IN_SUBAGENT_ONLY) {
       const main = await $.tool.call({ tool, command })
@@ -100,6 +102,7 @@ for (const tool of ['Bash', 'PowerShell'] as const) {
   })
 
   test(`${tool}: adi əmrlər keçir`, async ($, on) => {
+    on('agent.list', () => ({ value: [] }) as never) // sub-1 adi (qa-executor olmayan) subagent-dir
     on('tool.call', () => ({ result: 'ran' }) as never)
     for (const command of ALLOWED) {
       for (const agentId of [undefined, 'sub-1']) {

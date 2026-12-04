@@ -1,8 +1,9 @@
 {
-  "name": "meeting-agent",
-  "version": "0.1.1",
-  "description": "QA meeting agent: görüş transkriptindən QA tapşırıqlarını çıxarır və təsdiqdən sonra təhlükəsiz icra edir",
+  "name": "qa-agent",
+  "version": "0.3.0",
+  "description": "QA agent: lokal Claude Code-da test işlərini görür (Gauge, Maven, Selenium), fayl yolu və əmr siyasəti ilə qorunur",
   "author": {
     "name": "sapharo"
-  }
+  },
+  "types": "./types/index.d.ts"
 }

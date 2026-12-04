@@ -1,0 +1,87 @@
+// YARADILIB: python scripts/gen_policy.py (policy/policy.json). Əl ilə dəyişməyin:
+// mənbəni dəyişib skripti yenidən işlədin. Köhnəlməsini testlər yoxlayır.
+
+export const POLICY_VERSION = 1
+
+export const ALLOWED_PATHS_DEFAULT: readonly string[] = [
+  "**/tests/**",
+  "**/test/**",
+  "**/specs/**",
+  "**/spec/**",
+  "**/__tests__/**",
+  "**/test_*.py",
+  "**/*_test.*",
+  "**/*.test.*",
+  "**/*.spec.*",
+  "**/*.spec"
+]
+
+export const FORBIDDEN_PATHS: readonly string[] = [
+  "**/.git/**",
+  "**/.gitignore",
+  "**/.gitattributes",
+  "**/.gitmodules",
+  "**/.githooks/**",
+  "**/.husky/**",
+  "**/.github/**",
+  "**/.gitlab-ci.yml",
+  "**/.claude/**",
+  "**/CLAUDE.md",
+  "**/CLAUDE.local.md",
+  "**/.mcp.json",
+  "**/.vscode/**",
+  "**/.idea/**",
+  "**/.env*",
+  "**/package.json",
+  "**/package-lock.json",
+  "**/npm-shrinkwrap.json",
+  "**/yarn.lock",
+  "**/pnpm-lock.yaml",
+  "**/.npmrc",
+  "**/.yarnrc*",
+  "**/.pnpmfile.cjs",
+  "**/pom.xml",
+  "**/build.gradle*",
+  "**/settings.gradle*",
+  "**/gradle.properties",
+  "**/gradlew*",
+  "**/manifest.json",
+  "**/pyproject.toml",
+  "**/setup.py",
+  "**/setup.cfg",
+  "**/requirements*.txt",
+  "**/Pipfile*",
+  "**/poetry.lock",
+  "**/uv.lock",
+  "**/pytest.ini",
+  "**/tox.ini",
+  "**/noxfile.py",
+  "**/Makefile",
+  "**/*.csproj",
+  "**/jest.config.*",
+  "**/vitest.config.*",
+  "**/playwright.config.*",
+  "**/cypress.config.*",
+  "**/karma.conf.*",
+  "**/babel.config.*",
+  "**/.babelrc*",
+  "**/tsconfig*.json"
+]
+
+export const SECRET_READ_PATHS: readonly string[] = [
+  "**/.env*",
+  "**/*.pem",
+  "**/*.key",
+  "**/*.p12",
+  "**/*.pfx",
+  "**/*.jks",
+  "**/*.keystore",
+  "**/id_rsa*",
+  "**/id_ecdsa*",
+  "**/id_ed25519*",
+  "**/.npmrc",
+  "**/.netrc",
+  "**/.git-credentials",
+  "**/.aws/**",
+  "**/.ssh/**"
+]
