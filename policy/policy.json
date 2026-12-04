@@ -22,9 +22,9 @@
     "**/package.json", "**/package-lock.json", "**/npm-shrinkwrap.json", "**/yarn.lock",
     "**/pnpm-lock.yaml", "**/.npmrc", "**/.yarnrc*", "**/.pnpmfile.cjs",
     "**/pom.xml", "**/build.gradle*", "**/settings.gradle*", "**/gradle.properties",
-    "**/gradlew*", "**/manifest.json",
+    "**/gradlew*", "**/mvnw*", "**/.mvn/**", "**/manifest.json", "**/testng*.xml",
     "**/pyproject.toml", "**/setup.py", "**/setup.cfg", "**/requirements*.txt", "**/Pipfile*",
-    "**/poetry.lock", "**/uv.lock", "**/pytest.ini", "**/tox.ini", "**/noxfile.py",
+    "**/poetry.lock", "**/uv.lock", "**/pytest.ini", "**/.pytest.ini", "**/tox.ini", "**/noxfile.py",
     "**/Makefile", "**/*.csproj",
     "**/jest.config.*", "**/vitest.config.*", "**/playwright.config.*", "**/cypress.config.*",
     "**/karma.conf.*", "**/babel.config.*", "**/.babelrc*", "**/tsconfig*.json"
@@ -32,7 +32,9 @@
   "secret_read_paths": [
     "**/.env*", "**/*.pem", "**/*.key", "**/*.p12", "**/*.pfx", "**/*.jks", "**/*.keystore",
     "**/id_rsa*", "**/id_ecdsa*", "**/id_ed25519*", "**/.npmrc", "**/.netrc",
-    "**/.git-credentials", "**/.aws/**", "**/.ssh/**"
+    "**/.git-credentials", "**/.aws/**", "**/.ssh/**",
+    "**/.m2/settings.xml", "**/.m2/settings-security.xml", "**/settings-security.xml",
+    "**/.gradle/gradle.properties", "**/.pgpass", "**/.kube/**", "**/.docker/config.json"
   ],
   "review_flags": {
     "**/conftest.py": "pytest bu faylı avtomatik yükləyir"

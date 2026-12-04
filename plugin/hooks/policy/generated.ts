@@ -45,7 +45,10 @@ export const FORBIDDEN_PATHS: readonly string[] = [
   "**/settings.gradle*",
   "**/gradle.properties",
   "**/gradlew*",
+  "**/mvnw*",
+  "**/.mvn/**",
   "**/manifest.json",
+  "**/testng*.xml",
   "**/pyproject.toml",
   "**/setup.py",
   "**/setup.cfg",
@@ -54,6 +57,7 @@ export const FORBIDDEN_PATHS: readonly string[] = [
   "**/poetry.lock",
   "**/uv.lock",
   "**/pytest.ini",
+  "**/.pytest.ini",
   "**/tox.ini",
   "**/noxfile.py",
   "**/Makefile",
@@ -83,5 +87,12 @@ export const SECRET_READ_PATHS: readonly string[] = [
   "**/.netrc",
   "**/.git-credentials",
   "**/.aws/**",
-  "**/.ssh/**"
+  "**/.ssh/**",
+  "**/.m2/settings.xml",
+  "**/.m2/settings-security.xml",
+  "**/settings-security.xml",
+  "**/.gradle/gradle.properties",
+  "**/.pgpass",
+  "**/.kube/**",
+  "**/.docker/config.json"
 ]

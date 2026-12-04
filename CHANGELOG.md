@@ -2,7 +2,54 @@
 
 Format: hər buraxılış üçün nə dəyişdi, xüsusilə **davranış dəyişiklikləri** (bir şey əvvəl işləyirdisə, indi bloklanırsa).
 
-Ətraflı iş hesabatları (niyə, necə yoxlanıldı, açıq qalanlar): [docs/changes/](docs/changes/). 0.2.0 və 0.3.0 üçün: [2026-12-04-qa-agent-0.2-0.3.md](docs/changes/2026-12-04-qa-agent-0.2-0.3.md).
+Ətraflı iş hesabatları (niyə, necə yoxlanıldı, açıq qalanlar): [docs/changes/](docs/changes/).
+- 0.2.0 və 0.3.0: [2026-12-04-qa-agent-0.2-0.3.md](docs/changes/2026-12-04-qa-agent-0.2-0.3.md)
+- 0.4.0: [2026-12-04-qa-agent-0.4.md](docs/changes/2026-12-04-qa-agent-0.4.md)
+
+## 0.4.0 (2026-12-04)
+
+Review nəticələrinə görə təhlükəsizlik düzəlişləri. Hər düzəliş əvvəlcə uğursuz olan testlə gəlib, yeni guard-lar mutasiya ilə yoxlanılıb.
+
+> **Düzəliş:** 0.3.0-da "QA rejimində Bash ilə guard-ların keçilməsi bağlandı" yazılmışdı. Bu, natamam idi. İcazəli siyahı yalnız əmrin adına baxırdı, ona görə `mvn exec:exec`, `pytest --junitxml=pom.xml`, `git show HEAD:.env` kimi əmrlər keçirdi. 0.4.0-da bağlandı.
+
+**Təhlükəsizlik (kritik)**
+- **QA rejimində shell arqumentləri icazəli siyahı ilə yoxlanılır** (`plugin/hooks/policy/qa-shell.ts`):
+  - Maven: yalnız `test`/`verify`/`clean`/`gauge:execute` fazaları, `-D` açarları siyahı ilə; `-f`, `-s`, `-l`, `-P` qadağandır;
+  - pytest: `--junitxml`, `--basetemp`, `-p`, `-c`, `-o`, `--rootdir` qadağandır;
+  - gradle: `-I`, `-p` qadağandır;
+  - gauge: yalnız `run`;
+  - git: `--output`, `--no-index` və sirr yolları qadağandır;
+  - yollar layihənin içində qalmalıdır;
+  - shell dırnaqlar nəzərə alınaraq təhlil olunur.
+- **`qa_detect` faylın məzmununu sızdırmır.** `manifest.json`-dakı Gauge dili əvvəl olduğu kimi modelə çatırdı (prompt injection). İndi yalnız məlum dillər göstərilir, digərləri `naməlum`. Yeni test nəticədə repo fayllarından **heç bir** sərbəst mətn olmadığını yoxlayır.
+- **`Grep`/`Glob` guard-ı:**
+  - `qa-executor` layihədən kənarı axtara bilmir (əvvəl yalnız `Read` qorunurdu);
+  - QA rejimində sirr faylında axtarmaq bloklanır.
+
+**Davranış dəyişiklikləri**
+- **Diff təsdiqi məcburi oldu.** QA rejimində agent fayl yazandan sonra test runner-ləri bloklanır. Qapını yalnız istifadəçinin özünün ayrıca mesajda yazdığı `təsdiq` açır. Mənbə mühərrikin `origin`-indən yoxlanılır: başqa sessiyanın model mesajı, kanal və bildirişlər sayılmır.
+  - Səbəb: əvvəl bu, yalnız prompt təlimatı idi. QA `Bash(mvn:*)` icazəsi versəydi, testlər soruşulmadan işə düşərdi.
+- QA rejimində rədd edilən yeni hallar: `npm run test -- ...` arqumentləri, layihənin xüsusi `-D` açarları, Maven profilləri (`-P`). Lazım olsa, əmri öz terminalınızda işlədin.
+- **Layihə kökü git köküdür.** Claude alt qovluqda açılanda siyasət fərqli nəticə verirdi.
+- **Plugin `plugin/` qovluğuna köçdü** (`marketplace.json`: `"source": "./plugin"`). QA-ya artıq Python skripti, testlər və adları olan eval transkriptləri getmir. Lokal inkişaf: `claude --plugin-dir <repo>/plugin`.
+
+**Siyasət**
+- Sirr siyahısına əlavə olundu: `~/.m2/settings.xml`, `settings-security.xml`, `~/.gradle/gradle.properties`, `.pgpass`, `.kube/`, `.docker/config.json`.
+- Qadağan fayllara əlavə olundu: `mvnw*`, `.mvn/`, `testng*.xml`, `.pytest.ini`.
+
+**`meeting_agent.py` (əvvəlki review-dan qalanlar)**
+- `prod` regex-i Azərbaycan şəkilçilərini tutur: `proddakı`, `prodla`, `prod_db`. Plugin hook-unda da eyni regex işlədilir.
+- Mənbə sitatı ən azı 20 simvol olmalıdır. "test yaz" kimi qısa sitat heç nəyi sübut etmir.
+- `test_command` boş olanda da diff göstərilir.
+- Bütün işləmə üçün xərc limiti: `max_run_budget_usd` (default 10). Dolanda yeni Claude çağırışı edilmir, qalan tapşırıqlar "icra olunmadı (büdcə)" statusu alır.
+- `main()` xəta mətnini control simvollarından təmizləyir.
+- `safe()` görünməz və sətir ayıran Unicode simvollarını da təmizləyir.
+- Timeout olanda executor-un alət çağırışları log-a düşür. Proses ağacı dayandırılır, nəvə proses artıq çağırışı dondurmur.
+
+**Kiçik**
+- `git --no-pager` icazəlidir.
+- `qa-executor` təlimatı düzəldi: commit-i skill yox, istifadəçi edir.
+- CI action-ları yeniləndi: `checkout@v5`, `setup-python@v6`, `setup-node@v5`.
 
 ## 0.3.0 (2026-12-04)
 

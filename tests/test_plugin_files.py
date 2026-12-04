@@ -15,10 +15,11 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SKILLS = sorted((ROOT / "skills").glob("*/SKILL.md"))
-AGENTS = sorted((ROOT / "agents").glob("*.md"))
-PLUGIN = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
-REGISTER = (ROOT / "hooks" / "register.ts").read_text(encoding="utf-8")
+PLUGIN_DIR = ROOT / "plugin"  # QA-ya yalnız bu qovluq gedir
+SKILLS = sorted((PLUGIN_DIR / "skills").glob("*/SKILL.md"))
+AGENTS = sorted((PLUGIN_DIR / "agents").glob("*.md"))
+PLUGIN = json.loads((PLUGIN_DIR / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+REGISTER = (PLUGIN_DIR / "hooks" / "register.ts").read_text(encoding="utf-8")
 
 FORBIDDEN_INSTRUCTIONS = [
     r"git add -A", r"git add \.(\s|$|`)", r"--no-verify", r"git push", r"--force",
@@ -81,18 +82,18 @@ class TestSkills(unittest.TestCase):
                     self.assertEqual(name, full)
 
     def test_meeting_is_manual_only(self):
-        meta, _ = frontmatter(ROOT / "skills" / "meeting" / "SKILL.md")
+        meta, _ = frontmatter(PLUGIN_DIR / "skills" / "meeting" / "SKILL.md")
         self.assertEqual(meta.get("disable-model-invocation"), "true")
 
 
 class TestAgents(unittest.TestCase):
     def test_executor_has_no_shell(self):
-        meta, _ = frontmatter(ROOT / "agents" / "qa-executor.md")
+        meta, _ = frontmatter(PLUGIN_DIR / "agents" / "qa-executor.md")
         tools = {t.strip() for t in meta["tools"].split(",")}
         self.assertEqual(tools, {"Read", "Edit", "Write", "Glob", "Grep"})
 
     def test_hook_knows_executor_name(self):
-        meta, _ = frontmatter(ROOT / "agents" / "qa-executor.md")
+        meta, _ = frontmatter(PLUGIN_DIR / "agents" / "qa-executor.md")
         self.assertIn(f"const EXECUTOR = '{meta['name']}'", REGISTER)
 
 
@@ -101,9 +102,36 @@ class TestManifest(unittest.TestCase):
         market = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
         self.assertEqual(PLUGIN["name"], "qa-agent")
         self.assertEqual([p["name"] for p in market["plugins"]], [PLUGIN["name"]])
-        state = (ROOT / "types" / "index.d.ts").read_text(encoding="utf-8")
+        state = (PLUGIN_DIR / "types" / "index.d.ts").read_text(encoding="utf-8")
         self.assertIn(f"'{PLUGIN['name']}': {{", state)
         self.assertIn(f"plugin: '{PLUGIN['name']}'", REGISTER)
+
+    def test_marketplace_points_to_plugin_dir(self):
+        market = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
+        sources = [p["source"] for p in market["plugins"]]
+        self.assertEqual(sources, ["./plugin"])
+        self.assertTrue((ROOT / sources[0] / ".claude-plugin" / "plugin.json").exists())
+        self.assertFalse((ROOT / ".claude-plugin" / "plugin.json").exists())  # kök plugin deyil
+
+    def test_plugin_dir_ships_only_plugin_files(self):
+        # QA-ya gedən qovluqda Python kodu, eval transkriptləri (adlarla), log və sənəd olmamalıdır
+        def is_plugin_file(rel: Path) -> bool:
+            top = rel.parts[0]
+            if top == ".claude-plugin":
+                return rel.as_posix() == ".claude-plugin/plugin.json"
+            if top in {"hooks", "types"}:
+                return rel.suffix in {".ts", ".json"}
+            if top == "skills":
+                return rel.name == "SKILL.md" and len(rel.parts) == 3
+            if top == "agents":
+                return rel.suffix == ".md" and len(rel.parts) == 2
+            return False
+
+        engine_generated = PLUGIN_DIR / ".claude-plugin" / "types"  # Claude Code yaradır, gitignore-dadır
+        files = [p.relative_to(PLUGIN_DIR) for p in PLUGIN_DIR.rglob("*")
+                 if p.is_file() and engine_generated not in p.parents]
+        self.assertGreater(len(files), 10)
+        self.assertEqual([f.as_posix() for f in files if not is_plugin_file(f)], [])
 
     def test_version_in_changelog(self):
         changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")

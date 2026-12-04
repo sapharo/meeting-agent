@@ -11,7 +11,8 @@ import type { Engine } from 'claude-code/testing'
 
 const ROOT = '/repo'
 const EXISTING = new Set([
-  '/', '/repo', '/repo/tests', '/repo/tests/test_old.py', '/repo/src', '/repo/src/app.py',
+  '/', '/repo', '/repo/.git', '/repo/tests', '/repo/tests/test_old.py', '/repo/src', '/repo/src/app.py',
+  '/repo/src/test', '/repo/src/test/java',
   '/repo/pom.xml', '/repo/.env', '/repo/specs', '/other', '/other/readme.md', '/etc', '/etc/passwd',
 ])
 // symlink -> hədəf (mütləq yol)
@@ -40,15 +41,19 @@ function resolve(path: string): string | undefined {
   return cur === '' ? '/' : cur
 }
 
-type Options = { agents?: { id: string; type: string }[]; statError?: string }
+type Options = { agents?: { id: string; type: string }[]; statError?: string; cwd?: string }
 
 /**
  * Mühərriki simulyasiya edir. $ üzərindəki çağırışlara { value } ilə cavab verilir, rədd
  * { deny } ilə (real mühərrik kimi " failed: ENOENT" mesajı ilə). tool.call-un sonu "ran"
  * qaytarır, yəni guard icazə veribsə çağırış icra olunur.
  */
-function engine(on: On, { agents = [], statError }: Options = {}) {
-  on('session.cwd', () => ({ value: ROOT }))
+function engine(on: On, { agents = [], statError, cwd = ROOT }: Options = {}) {
+  on('session.cwd', () => ({ value: cwd }))
+  on('fs.exists', (_$, e) => {
+    const path = typeof e === 'string' ? e : String((e as { path?: string }).path ?? '')
+    return { value: resolve(path) !== undefined } as never
+  })
   on('agent.list', () => ({ value: agents.map(a => ({ ...a, description: '', status: 'running' })) }) as never)
   on('fs.stat', (_$, e) => {
     if (statError !== undefined) return { deny: statError } as never
@@ -58,6 +63,7 @@ function engine(on: On, { agents = [], statError }: Options = {}) {
     return { value: { kind: 'file', size: 0, mtimeMs: 0, isLink, realPath } } as never
   })
   on('skill.prompt', (_$, e) => ({ text: e.text }))
+  on('prompt.submit', (_$, e) => ({ text: e.text }) as never)
   on('ui.status', () => ({ value: undefined }) as never)
   on('tool.call', () => ({ result: 'ran' }) as never)
 }
@@ -168,7 +174,7 @@ const QA_SHELL_ALLOWED = [
   'python -m pytest -q -k login',
   'py -m pytest tests/test_login.py',
   'npm test',
-  'npm run test -- --grep login',
+  'npm run test',
   'git status --porcelain',
   'git diff -- tests/test_login.py',
   'git log --oneline -5',
@@ -177,6 +183,19 @@ const QA_SHELL_ALLOWED = [
   'java -version',
   'cd sub && mvn test',
   'mvn test 2>&1',
+  // review (0.3.0): arqumentlərin icazəli siyahısı adi işə mane olmamalıdır
+  'mvn -q -B test -Dtest=LoginTest -Dsurefire.failIfNoSpecifiedTests=false',
+  'mvn verify -Dgroups=smoke',
+  'mvn gauge:execute -DspecsDir=specs/login.spec -Denv=staging',
+  'mvn test -Dheadless=true -Dbrowser=chrome',
+  'python -m pytest -q -x --lf tests/test_login.py::test_wrong_password',
+  'pytest -m smoke --tb=short',
+  './gradlew test --tests "*LoginTest*" --info',
+  'gauge run --tags "login & !wip" specs/login.spec',
+  'gauge run specs/login.spec:12',
+  'git --no-pager log --oneline -5',
+  'git show HEAD --stat',
+  'git diff HEAD~1 -- tests/test_login.py',
 ]
 
 const QA_SHELL_DENIED = [
@@ -208,6 +227,46 @@ const QA_SHELL_DENIED = [
   'mvn test `cat args`',
   'mvn test &',
   '& mvn test',
+  // review (0.3.0): runner-lərin arqumentləri yoxlanılmırdı
+  'mvn exec:exec -Dexec.executable=cp -Dexec.args=".env tests/leak.txt"',
+  'mvn test -Dexec.executable=cp',
+  'mvn test -l pom.xml',
+  'mvn test --log-file pom.xml',
+  'mvn versions:set -DnewVersion=1',
+  'mvn antrun:run',
+  'mvn -f ../other/pom.xml test',
+  'mvn -s evil.xml test',
+  'mvn -gs evil.xml test',
+  'mvn test -Pdeploy',
+  'python -m pytest --junitxml=pom.xml',
+  'python -m pytest --basetemp=src',
+  'python -m pytest -p evil_plugin',
+  'python -m pytest -c other.ini',
+  'python -m pytest --rootdir=/',
+  'python -m pytest -o addopts=-x',
+  'python -m pytest ../other/tests',
+  'python -m pytest /etc',
+  'gradle -I init.gradle test',
+  './gradlew --init-script init.gradle test',
+  './gradlew -p ../other test',
+  './gradlew publish',
+  'gauge format',
+  'gauge run --dir ../other specs',
+  'gauge run ../other/specs',
+  'npm test -- --outputFile=pom.xml',
+  'npm run test -- --grep login', // -- sonrası framework-ə gedir (məs. --outputFile): 0.4.0-dan rədd edilir
+  'mvn test -Dtest=*Login*', // dırnaqsız * shell tərəfindən genişlənir
+  'mvn test "unterminated',
+  'mvn test \\ -f evil.xml',
+  'git log -- ~/.ssh/id_rsa',
+  'git diff --output=src/main/App.java',
+  'git diff --no-index /etc/passwd README.md',
+  'git show HEAD:.env',
+  'git log -p -- .env',
+  'git blame .env',
+  'git diff HEAD -- config/.env.production',
+  'cd .. && mvn test',
+  'cd /etc && mvn test',
 ]
 
 test('QA rejimində Bash yalnız icazəli siyahıdır; QA rejimindən kənarda toxunulmur', async ($, on) => {
@@ -230,6 +289,91 @@ test('QA rejimində Bash yalnız icazəli siyahıdır; QA rejimindən kənarda t
   // PowerShell də eyni qaydaya tabedir
   expect(denied(await $.tool.call({ tool: 'PowerShell', command: 'Set-Content pom.xml x' }))).toBe(true)
   expect(denied(await $.tool.call({ tool: 'PowerShell', command: 'mvn test' }))).toBe(false)
+})
+
+test('Grep və Glob: executor layihədən kənarı axtarmır, QA rejimində sirr faylı axtarılmır (review 0.3.0)', async ($, on) => {
+  engine(on, { agents: [{ id: 'ex1', type: 'qa-agent:qa-executor' }] })
+  const grep = (input: { pattern: string; path?: string; glob?: string }, agentId?: string) =>
+    $.tool.call({ tool: 'Grep', ...input, ...(agentId ? { agentId } : {}) } as never)
+  const glob = (input: { pattern: string; path?: string }, agentId?: string) =>
+    $.tool.call({ tool: 'Glob', ...input, ...(agentId ? { agentId } : {}) } as never)
+
+  // executor: layihədən kənar
+  expect(denied(await grep({ pattern: 'password', path: '/other' }, 'ex1'))).toBe(true)
+  expect(denied(await grep({ pattern: 'password', path: '/repo/tests/outdir' }, 'ex1'))).toBe(true) // symlink -> /other
+  expect(denied(await grep({ pattern: 'x', glob: '../../**' }, 'ex1'))).toBe(true)
+  expect(denied(await glob({ pattern: '/other/**' }, 'ex1'))).toBe(true)
+  expect(denied(await glob({ pattern: '../**/*.java' }, 'ex1'))).toBe(true)
+  expect(denied(await glob({ pattern: '**/*.java', path: '/etc' }, 'ex1'))).toBe(true)
+  // executor: layihənin içi
+  expect(denied(await grep({ pattern: 'Login', path: '/repo/tests' }, 'ex1'))).toBe(false)
+  expect(denied(await grep({ pattern: 'Login' }, 'ex1'))).toBe(false)
+  expect(denied(await glob({ pattern: '**/*.spec' }, 'ex1'))).toBe(false)
+  // executor: sirr
+  expect(denied(await grep({ pattern: 'x', path: '/repo/.env' }, 'ex1'))).toBe(true)
+  expect(denied(await grep({ pattern: 'x', glob: '.env*' }, 'ex1'))).toBe(true)
+
+  // QA rejimi yoxdur: əsas sessiyaya toxunulmur
+  expect(denied(await grep({ pattern: 'x', path: '/repo/.env' }))).toBe(false)
+  await enableQaMode($)
+  expect(denied(await grep({ pattern: 'x', path: '/repo/.env' }))).toBe(true)
+  expect(denied(await grep({ pattern: 'x', glob: '*.pem' }))).toBe(true)
+  expect(denied(await grep({ pattern: 'Login', path: '/other' }))).toBe(false) // əsas sessiya kənarı axtara bilər
+  expect(denied(await glob({ pattern: '**/*.java' }))).toBe(false)
+})
+
+test('diff təsdiqi məcburidir: agent yazandan sonra testlər istifadəçinin "təsdiq"-inə qədər bloklanır (review 0.3.0)', async ($, on) => {
+  engine(on)
+  const bash = (command: string) => $.tool.call({ tool: 'Bash', command })
+  await enableQaMode($)
+
+  // hələ heç nə yazılmayıb: run skill-i testləri işə sala bilir
+  expect(denied(await bash('mvn test'))).toBe(false)
+
+  expect(denied(await write($, '/repo/tests/test_new.py'))).toBe(false)
+  // yazıdan sonra: testlər bloklanır, diff-ə baxmaq olar
+  expect(denied(await bash('mvn test'))).toBe(true)
+  expect(String((await bash('mvn test')).deny)).toContain('təsdiq')
+  expect(denied(await bash('python -m pytest tests/test_new.py'))).toBe(true)
+  expect(denied(await bash('git diff -- tests/test_new.py'))).toBe(false)
+  expect(denied(await bash('mvn -v'))).toBe(false)
+
+  // model və ya başqa mənbə təsdiq verə bilməz
+  const submit = (text: string, kind: string, extra: Record<string, unknown> = {}) =>
+    $.prompt.submit({ text, wait: false, origin: { kind }, ...extra } as never)
+  await submit('təsdiq', 'composer', { isMeta: true }) // istifadəçinin görmədiyi prompt
+  expect(denied(await bash('mvn test'))).toBe(true)
+  for (const kind of ['peer-send-message', 'peer', 'channel', 'task-notification', 'scheduled-trigger',
+    'coordinator', 'observer', 'auto-continuation', 'unclassified']) {
+    await submit('təsdiq', kind)
+    expect({ kind, denied: denied(await bash('mvn test')) }).toEqual({ kind, denied: true })
+  }
+  await submit('təsdiq edirəm, amma əvvəl bir şey soruşum', 'composer')
+  expect(denied(await bash('mvn test'))).toBe(true)
+
+  // istifadəçinin özü "təsdiq" yazır (terminal, telefon və ya VS Code/SDK)
+  await submit('  Təsdiq ', 'composer')
+  expect(denied(await bash('mvn test'))).toBe(false)
+  for (const kind of ['bridge', 'sdk']) {
+    expect(denied(await write($, '/repo/tests/test_new.py'))).toBe(false)
+    expect(denied(await bash('mvn test'))).toBe(true)
+    await submit('təsdiq', kind)
+    expect({ kind, denied: denied(await bash('mvn test')) }).toEqual({ kind, denied: false })
+  }
+
+  // yeni yazı yenidən təsdiq tələb edir
+  expect(denied(await write($, '/repo/tests/test_new.py'))).toBe(false)
+  expect(denied(await bash('gauge run specs'))).toBe(true)
+})
+
+test('layihə kökü git köküdür: Claude alt qovluqda açılsa da siyasət eyni işləyir (review 0.3.0)', async ($, on) => {
+  engine(on, { cwd: '/repo/src/test/java' })
+  await enableQaMode($)
+  // kök /repo olmasaydı, yol "LoginTest.java" olardı və test yolu sayılmazdı
+  expect(denied(await write($, '/repo/src/test/java/LoginTest.java'))).toBe(false)
+  expect(denied(await write($, '/repo/src/app.py'))).toBe(true)
+  expect(denied(await write($, '/repo/pom.xml'))).toBe(true)
+  expect(String((await write($, '/repo/pom.xml')).deny)).toContain('qadağan') // kənar yox, qadağan fayl
 })
 
 test('fail-closed: fayl sistemi yoxlaması xəta verərsə, QA rejimində yazma rədd edilir', async ($, on) => {

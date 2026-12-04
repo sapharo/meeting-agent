@@ -7,10 +7,18 @@
  */
 export type QaAgentQaMode = boolean
 
+/**
+ * QA rejimində agent fayl yazıb, istifadəçi isə hələ "təsdiq" yazmayıb. true olanda test
+ * runner-ləri bloklanır: testlər agentin yazdığı kodu icra edir. Yalnız istifadəçinin öz
+ * prompt-u ("təsdiq") ilə false olur.
+ */
+export type QaAgentReviewPending = boolean
+
 declare module 'claude-code' {
   interface PluginState {
     'qa-agent': {
       qaMode: QaAgentQaMode
+      reviewPending: QaAgentReviewPending
     }
   }
 }

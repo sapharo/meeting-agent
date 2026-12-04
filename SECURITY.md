@@ -16,33 +16,38 @@ Bu sənəd hər qorumanın **harada** və **hansı güclə** tətbiq olunduğunu
 |---|---|---|
 | Təhlükəli əmrlər bloklanır: rekursiv silmə, force push, `reset --hard`, `DROP TABLE`, prod... | hook, **bütün** sessiyalarda | məcburi, amma əlavə qatdır (aşağıya bax) |
 | QA rejimində `Write`/`Edit`/`NotebookEdit` yalnız test yollarına yazır | hook | məcburi |
-| QA rejimində Bash/PowerShell yalnız icazəli siyahıdır: test runner-ləri (`mvn`, `gauge`, `gradle`, `pytest`, `npm test`), yalnız-oxuyan git, versiya yoxlaması, `cd`. Yönləndirmə, pipe, `$(...)`, `deploy`/`release`/`install` qadağandır | hook | məcburi |
+| QA rejimində Bash/PowerShell yalnız icazəli siyahıdır, **həm əmr adı, həm hər arqument**:<br>• Maven: yalnız `test`/`verify`/`clean`/`gauge:execute` fazaları; `-D` açarları siyahı ilə; `-f`, `-s`, `-l`, `-P`, `exec:`, `antrun:` qadağandır<br>• pytest: `--junitxml`, `--basetemp`, `-p`, `-c`, `-o`, `--rootdir` qadağandır<br>• gradle: yalnız `test`/`check`; `-I`, `-p` qadağandır<br>• gauge: yalnız `run`<br>• npm: yalnız `npm test`, arqumentsiz<br>• git: yalnız oxumaq; `--output`, `--no-index` və sirr yolları (`HEAD:.env`, `-- .env`) qadağandır<br>Yollar layihənin içində qalmalıdır. Shell dırnaqlar nəzərə alınaraq təhlil olunur: yönləndirmə, pipe, `$`, backtick, `\` və dırnaqsız glob rədd edilir | hook (`plugin/hooks/policy/qa-shell.ts`) | məcburi |
+| **Diff təsdiqi qapısı:** QA rejimində agent fayl yazandan sonra test runner-ləri bloklanır. Qapını yalnız **insanın özünün** ayrıca mesajda yazdığı `təsdiq` açır: terminal, Remote Control və ya VS Code/SDK. Başqa sessiyanın model mesajı, kanal relay-i, planlaşdırılmış tapşırıq, bildiriş və `isMeta` prompt sayılmır | hook (`prompt.submit`, mühərrikin qoyduğu `origin`) | məcburi |
+| QA rejimində `Grep`/`Glob`: sirr faylında axtarmaq və `glob` ilə sirr fayllarını seçmək olmaz; `qa-executor` layihədən kənarı axtara bilməz (yol, `..`, mütləq pattern) | hook | məcburi |
 | Plugin kodu `$` üzərində yalnız icazəli metodları çağırır (məs. `$.tool.call` alətləri icazə sualı olmadan işə salardı, ona görə qadağandır) | `scripts/check.py` (`ALLOWED_CALLS`) + CI | məcburi (regression qapısı) |
-| `qa_detect` aləti yalnız oxuyur: sabit fayl adları, 512 KB limiti, layihədən kənara aparan symlink oxunmur; əmrlər faylın məzmunundan yox, koddakı şablonlardan gəlir, faylın məzmunu modelə qaytarılmır | hook (`hooks/detect.ts`) | məcburi |
+| `qa_detect` aləti yalnız oxuyur: sabit fayl adları, 512 KB limiti, layihədən kənara aparan symlink oxunmur. Əmrlər koddakı şablonlardan gəlir. Nəticədə repo fayllarından sərbəst mətn yoxdur (məs. Gauge dili yalnız məlum siyahıdandır, əks halda `naməlum`) | hook (`plugin/hooks/detect.ts`) | məcburi |
 | Skill-lər Bash-i əvvəlcədən təsdiqləmir; `git add -A`, `--no-verify`, push kimi təlimat yoxdur | `tests/test_plugin_files.py` | məcburi (regression qapısı) |
 | Qadağan fayllar: git/CI, `.claude/`, `CLAUDE.md`, `.env*`, manifest və runner konfiqurasiyaları | hook + `meeting_agent.py` | məcburi |
 | Layihədən kənara yazmaq olmaz; symlink və `..` real yola görə yoxlanılır | hook (`realPath`) + `meeting_agent.py` (worktree, `core.symlinks=false`) | məcburi |
-| QA rejimində sirr faylları (`.env*`, `*.pem`, `id_rsa`...) `Read` ilə oxunmur | hook | məcburi (yalnız `Read` aləti) |
-| `qa-executor` layihədən kənarı oxumur, ona yazmır | hook | məcburi |
+| QA rejimində sirr faylları `Read` ilə oxunmur: `.env*`, `*.pem`, `id_rsa`, `~/.m2/settings.xml`, `settings-security.xml`, `~/.gradle/gradle.properties`, `.pgpass`, `.kube/`, `.docker/config.json`... | hook | məcburi |
+| `qa-executor` layihədən kənarı oxumur, axtarmır, ona yazmır. Layihə kökü git köküdür, Claude alt qovluqda açılsa da eyni işləyir | hook | məcburi |
 | `qa-executor`-da Bash yoxdur | agent faylı (`tools:`) + `meeting_agent.py` (`--tools`) | məcburi |
 | Yoxlama xəta verərsə, əməliyyat rədd edilir (fail-closed) | hook (`.catch`) | məcburi |
 | Push, merge, deploy etmir | hook (subagent-də) + təlimat | qismən məcburi |
-| Agentin yazdığı testlər yalnız diff göstərilib təsdiq alındıqdan sonra işə düşür | `meeting_agent.py` | məcburi |
-| Eyni qayda skill-lərdə | skill təlimatı | **yumşaq** |
+| Agentin yazdığı testlər yalnız diff göstərilib təsdiq alındıqdan sonra işə düşür | `meeting_agent.py` + plugin (diff təsdiqi qapısı) | məcburi |
+| Diff-in **göstərilməsi** (testdən əvvəl) | `meeting_agent.py` (məcburi), skill-lər (təlimat) | qarışıq: plugin-də qapı məcburidir, diff-i göstərmək isə modelin işidir |
+| Plan təsdiqi (fayl yazmazdan əvvəl) | skill təlimatı | **yumşaq** |
 | İnsan təsdiqi olmadan tapşırıq icra olunmur | `meeting_agent.py` (məcburi), skill-lər (yumşaq) | qarışıq |
+| QA-ya yalnız `plugin/` qovluğu gedir: Python kodu, testlər, eval transkriptləri paylanmır | `marketplace.json` (`"source": "./plugin"`) + `tests/test_plugin_files.py` | məcburi (regression qapısı) |
 
 **QA rejimi:** sessiyada `qa-agent` skill-i işə salınanda açılır və sessiya bitənə qədər qalır. `qa-executor` subagent-i isə həmişə məhdudlaşdırılır. Plugin qlobal olduğu üçün fayl qaydaları yalnız bu iki halda tətbiq olunur: başqa layihələrdə Claude Code-un adi işinə mane olmamaq üçün.
 
-**Siyasətin tək mənbəyi:** `policy/policy.json`. Python onu birbaşa oxuyur, hook-lar onun yaradılan surətini (`hooks/policy/generated.ts`) işlədir. `policy/cases.json`-dakı ortaq nümunələri hər iki test dəsti yoxlayır, ona görə iki tətbiq bir-birindən ayrıla bilməz.
+**Siyasətin tək mənbəyi:** `policy/policy.json`. Python onu birbaşa oxuyur, hook-lar onun yaradılan surətini (`plugin/hooks/policy/generated.ts`) işlədir. `policy/cases.json`-dakı ortaq nümunələri hər iki test dəsti yoxlayır, ona görə iki tətbiq bir-birindən ayrıla bilməz.
 
 ## Bilinən məhdudiyyətlər
 
 1. **Əmr hook-u təhlükəsizlik sərhədi deyil.** O, regex və sözlərə bölmə ilə işləyir; alias, dəyişən, kodlaşdırılmış əmr kimi yazılışları tuta bilməz. Əsas qoruma Bash-in agentə verilməməsi və Claude Code-un icazə sualıdır.
-2. **Test runner-i kod icra edir.** QA rejimində Bash icazəli siyahı ilə məhdudlaşıb, amma `mvn test` və ya `gauge run` repo-dakı kodu, Maven plugin-lərini və testləri işə salır. Bu, agentin əsas işidir və qoruması Claude Code-un hər əmr üçün verdiyi icazə sualıdır. Test əmrlərini avtomatik təsdiqə əlavə edərkən bunu nəzərə alın. QA rejimində icazəli siyahıdan kənar əmr lazımdırsa, onu öz terminalınızda işlədin və ya yeni sessiya açın.
-3. **Sirr qoruması yalnız `Read` alətinə aiddir.** `Grep` qovluq üzrə axtarışda `.gitignore`-a düşməyən sirr faylının məzmununu göstərə bilər. Əsas qoruma: sirrləri repo-da saxlamamaq.
+2. **Test runner-i kod icra edir.** QA rejimində runner-lərin arqumentləri icazəli siyahı ilə yoxlanılır. Agentin yazdığı kod isə yalnız insanın `təsdiq`-indən sonra işə düşür. Amma `mvn test` repo-dakı kodu, `pom.xml`-də olan Maven plugin-lərini və testləri işə salır. Bu, agentin əsas işidir. `pom.xml` agent tərəfindən dəyişdirilə bilməz, onun məzmunu isə layihəyə etibar məsələsidir. QA rejimində icazəli siyahıdan kənar əmr lazımdırsa, onu öz terminalınızda işlədin və ya yeni sessiya açın.
+3. **Qovluq üzrə Grep sirr faylının məzmununu göstərə bilər.** QA rejimində sirr faylının özündə axtarmaq və `glob` ilə sirr seçmək bloklanır. Amma qovluq üzrə adi axtarışın gizli və ignore edilən faylları necə işlədiyi Claude Code alətinin öz davranışıdır, plugin onu yoxlamır. Məsələn, `config/secrets.yaml` kimi adi adlı sirr faylı görünə bilər. Əsas qoruma: sirləri repo-da saxlamamaq.
 4. **QA rejimi sessiya ilə bağlıdır.** Söhbət `--resume` ilə yenidən açılanda rejim sıfırlanır və skill yenidən çağırılana qədər fayl qaydaları əsas sessiyada tətbiq olunmur (`qa-executor` üçün həmişə tətbiq olunur).
 5. **`meeting_agent.py`-nin executor-u (`claude -p --restricted`) plugin hook-larına arxalanmır.** Öz qorumaları var: alət siyahısı, worktree, fayl yolu yoxlaması, git hook-larının söndürülməsi.
-6. **İcazəli test faylının məzmunu yoxlanılmır.** Test faylı da koddur: işə salmazdan əvvəl diff-ə baxın.
+6. **İcazəli test faylının məzmunu yoxlanılmır.** Test faylı da koddur. Diff təsdiqi qapısı məcburidir, amma qapı diff-i göstərmir: `təsdiq` yazmazdan əvvəl diff-ə özünüz baxın.
+7. **Shell icazəli siyahısı dar və konservativdir.** Layihənin xüsusi `-D` açarı, Maven profili (`-P`) və ya `npm test -- ...` arqumentləri rədd edilir. Belə hallarda əmri öz terminalınızda işlədin. Siyahını genişləndirmək bilərəkdən edilən dəyişiklikdir: əvvəlcə test yazılır (`plugin/hooks/guards.test.ts`).
 
 ## Dəyişiklik qaydaları
 

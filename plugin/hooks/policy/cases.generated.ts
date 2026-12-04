@@ -139,6 +139,30 @@ export const WRITE_CASES: readonly Case[] = [
   [
     "tests/.git/hooks/pre-commit",
     "forbidden"
+  ],
+  [
+    "mvnw",
+    "forbidden"
+  ],
+  [
+    "tests/mvnw.cmd",
+    "forbidden"
+  ],
+  [
+    ".mvn/wrapper/maven-wrapper.properties",
+    "forbidden"
+  ],
+  [
+    "src/test/resources/testng.xml",
+    "forbidden"
+  ],
+  [
+    "tests/testng-smoke.xml",
+    "forbidden"
+  ],
+  [
+    "tests/.pytest.ini",
+    "forbidden"
   ]
 ]
 
@@ -170,6 +194,42 @@ export const READ_CASES: readonly Case[] = [
   [
     ".npmrc",
     "secret"
+  ],
+  [
+    "home/qa/.m2/settings.xml",
+    "secret"
+  ],
+  [
+    "home/qa/.m2/settings-security.xml",
+    "secret"
+  ],
+  [
+    "ci/settings-security.xml",
+    "secret"
+  ],
+  [
+    "home/qa/.gradle/gradle.properties",
+    "secret"
+  ],
+  [
+    "home/qa/.pgpass",
+    "secret"
+  ],
+  [
+    "home/qa/.kube/config",
+    "secret"
+  ],
+  [
+    "home/qa/.docker/config.json",
+    "secret"
+  ],
+  [
+    "src/test/resources/settings.xml",
+    "ok"
+  ],
+  [
+    "gradle.properties",
+    "ok"
   ],
   [
     "tests/test_login.py",

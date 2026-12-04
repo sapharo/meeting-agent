@@ -143,12 +143,18 @@ class TestEvidence(unittest.TestCase):
 
     def test_found(self):
         for quote in ["auth modulu üçün test yaz", "AUTH MODULU üçün «test yaz»: 3 yanlış şifrə",
-                      "Rəşad, auth modulu"]:
+                      "Rəşad, auth modulu üçün"]:
             with self.subTest(quote=quote):
                 self.assertTrue(ma.evidence_found(quote, self.TRANSCRIPT))
 
     def test_not_found(self):
         for quote in ["", "test", "auth modulu üçün test yazın", "hamısını silək"]:
+            with self.subTest(quote=quote):
+                self.assertFalse(ma.evidence_found(quote, self.TRANSCRIPT))
+
+    def test_short_generic_quote_not_enough(self):
+        # review: 8 simvolluq "test yaz" demək olar hər transkriptdə var, heç nəyi sübut etmir
+        for quote in ["test yaz", "Rəşad, auth modulu", "3 yanlış şifrə"]:
             with self.subTest(quote=quote):
                 self.assertFalse(ma.evidence_found(quote, self.TRANSCRIPT))
 
@@ -214,6 +220,13 @@ class TestIsDangerous(unittest.TestCase):
             "https://example.org-a POST et": True,
             "Login üçün yanlış şifrə testi yaz": False,  # adi QA sözü, bilərəkdən yoxdur
             "Token müddəti bitəndə 401 testi": False,
+            # review: Azərbaycan şəkilçiləri
+            "proddakı datanı yoxla": True,
+            "prodla müqayisə et": True,
+            "prodlarda işlət": True,
+            "prod_db-yə qoşul": True,
+            "productivity hesabatı": False,
+            "Prodigy kitabxanası": False,
         }
         for text, expected in cases.items():
             with self.subTest(text=text):
@@ -934,6 +947,13 @@ class TestGitHooksOff(TempDirCase):
 
 
 class TestSafe(unittest.TestCase):
+    def test_invisible_and_line_separators(self):
+        # review: görünməz və sətir ayıran Unicode simvolları da saxta mətn göstərə bilər
+        for ch in ["​", "‌", "‍", " ", " ", "﻿", "؜",
+                   "᠎", "⁠", "⁤", "￹", "￻"]:
+            with self.subTest(ch=hex(ord(ch))):
+                self.assertEqual(ma.safe(f"a{ch}b"), "a?b")
+
     def test_strips_terminal_controls(self):
         cases = {
             "adi mətn ə": "adi mətn ə",
@@ -1058,7 +1078,7 @@ class TestFullRun(TempDirCase):
         super().setUp()
         self.repo = make_repo(self.tmp / "repo")
         self.transcript = self.tmp / "t.txt"
-        self.transcript.write_text("Aynur: test yaz.", encoding="utf-8")
+        self.transcript.write_text("Aynur: Rəşad, login üçün yanlış şifrə testi yaz. Bir də test bazasını da təmizləyək.", encoding="utf-8")
         self.logs = mock.patch.object(ma, "LOG_ROOT", self.tmp)  # logs/ burada yaransın
         self.logs.start()
 
@@ -1142,6 +1162,24 @@ class TestFullRun(TempDirCase):
         self.assertNotIn("user_change.txt", out.getvalue())
         self.assertEqual(sh(self.repo, "diff", "--name-only", f"{base}..{branch}"), "test_login.py")
 
+    def test_diff_shown_even_without_test_command(self):
+        # review: test_command boş olanda diff heç göstərilmirdi
+        with self.fake(FAKE_MODE="extract_and_write"):
+            code, out = self.run_main(["b"])
+        self.assertEqual(code, 0)
+        self.assertIn("Dəyişən fayllar:", out)
+        self.assertIn("[yeni] test_login.py", out)
+        self.assertIn("+def test_x():", out)
+
+    def test_run_budget_stops_remaining_tasks(self):
+        # review: xərc limiti yalnız hər çağırış üçün idi, bütün işləmə üçün yox
+        cfg = {"max_run_budget_usd": 0.25}  # extraction (0.3) artıq limiti keçir
+        with self.fake(FAKE_MODE="extract_and_write", FAKE_COST="0.3"):
+            code, out = self.run_main(["b"], cfg=cfg)
+        self.assertEqual(code, 0)
+        self.assertIn("büdcə", out)
+        self.assertIn("icra olunmadı", out)
+
     def test_no_test_prompt_without_commits(self):
         with self.fake(FAKE_MODE="extract"):
             # extract rejimində executor da TASKS qaytarır, fayl yazmır
@@ -1218,6 +1256,28 @@ class TestTransparencyAndLimits(TempDirCase):
 
     def events(self):
         return [json.loads(l) for l in self.log.path.read_text(encoding="utf-8").splitlines()]
+
+    def test_timeout_keeps_tool_calls(self):
+        # review: executor timeout olanda nə oxuduğu/yazdığı log-dan itirdi
+        cfg = dict(ma.DEFAULT_CONFIG, claude_timeout_sec=3)
+        started = time.monotonic()
+        with self.fake(FAKE_MODE="stream_then_hang"), redirect():
+            res = ma.execute_tasks(self.claude, self.repo, ["A"], cfg, self.log)
+        self.assertLess(time.monotonic() - started, 20)  # nəvə proses də dayandırılır
+        self.assertEqual(res[0]["status"], "xəta")
+        error = self.events()[-1]
+        self.assertEqual(error["event"], "execute_error")
+        self.assertEqual(error["tool_calls"], [{"tool": "Read", "file_path": ".env"}])
+
+    def test_main_error_text_sanitized(self):
+        # review: main() xəta mətnini (Claude-un stderr-i ola bilər) təmizləmədən çap edirdi
+        with mock.patch.object(ma, "run", side_effect=RuntimeError("x\x1b[2J\rsaxta")), \
+             mock.patch.object(sys, "argv", ["meeting_agent.py", "t.txt", "--dry-run"]), \
+             self.assertRaises(SystemExit) as cm:
+            ma.main()
+        self.assertNotIn("\x1b", str(cm.exception.code))
+        self.assertNotIn("\r", str(cm.exception.code))
+        self.assertIn("saxta", str(cm.exception.code))
 
     def test_model_and_budget_flags(self):
         for allowed in (None, ["Read"]):

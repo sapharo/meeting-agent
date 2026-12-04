@@ -20,6 +20,8 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+# QA-ya yalnız bu qovluq gedir (marketplace.json: "source": "./plugin")
+PLUGIN_DIR = "plugin"
 
 # validate tip xətalarını xəbərdarlıq kimi çap edir və 0 ilə çıxır, ona görə çıxışı oxuyuruq.
 # Plugin kataloqunun öz tələbləri (LICENSE, icon) bu repo üçün nəzərə alınmır.
@@ -91,11 +93,16 @@ def main() -> int:
               "(quraşdırın: npm install -g @anthropic-ai/claude-code).")
         results.append(("plugin yoxlamaları", False))
     else:
-        results.append(("plugin validate", run("Plugin validate (+ TypeScript)",
-                                               [claude, "plugin", "validate", "."],
+        # Kök: marketplace faylı və onun göstərdiyi plugin (QA-nın quraşdırdığı yol)
+        results.append(("marketplace validate", run("Marketplace validate (kök)",
+                                                     [claude, "plugin", "validate", "."],
+                                                     validate_problems)))
+        # plugin/: QA-ya gedən yeganə qovluq
+        results.append(("plugin validate", run("Plugin validate (+ TypeScript, $ siyahısı)",
+                                               [claude, "plugin", "validate", PLUGIN_DIR],
                                                validate_problems)))
         results.append(("plugin testləri", run("Plugin hook testləri",
-                                                [claude, "plugin", "test", "."])))
+                                                [claude, "plugin", "test", PLUGIN_DIR])))
     print("\nYekun:")
     for name, ok in results:
         print(f"  {'✔' if ok else '✘'} {name}")

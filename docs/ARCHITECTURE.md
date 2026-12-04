@@ -20,7 +20,7 @@ Sürət, rahatlıq və xərc bu ikisindən sonra gəlir. İkisindən biri təmin
 | Hissə | Status |
 |---|---|
 | `meeting_agent.py`: transkript → tapşırıqlar → təsdiq → ayrıca worktree-də icra → diff təsdiqindən sonra testlər | hazır |
-| `qa-agent` plugin-i: infrastruktur və qorumalar (əmr hook-u; QA rejimində fayl, sirr və Bash guard-ları; `qa-executor`; `qa_detect` aləti) | hazır; `python scripts/check.py` + CI (Windows + Linux) |
+| `qa-agent` plugin-i (`plugin/` qovluğu): infrastruktur və qorumalar (əmr hook-u; QA rejimində fayl, sirr, axtarış və arqument səviyyəsində Bash guard-ları; məcburi diff təsdiqi qapısı; `qa-executor`; `qa_detect` aləti) | 0.4.0, review düzəlişləri ilə; `python scripts/check.py` + CI (Windows + Linux) |
 | Plugin skill-ləri: `run`, `write`, `meeting` (experimental) | hazır, avtomatik regression ilə; real layihədə e2e hələ edilməyib |
 | Eval: `evals/cases/` | 2 nümunə case, runner hələ yoxdur (bölmə 12a) |
 | Səs girişi (STT), görüş botu | yoxdur |

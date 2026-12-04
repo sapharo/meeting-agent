@@ -38,7 +38,7 @@ Filtr: `$ARGUMENTS`. Boşdursa, bütün testlər.
 
 ## 3. İşə sal
 
-Əmri Bash ilə işə sal. Claude Code icazə soruşacaq, istifadəçi əmri görüb təsdiqləyir. Uzun testlər üçün timeout 10 dəqiqəyə qədər ola bilər. Çıxışın yalnız sonunu və xülasəsini oxu.
+Əmri Bash ilə işə sal. Claude Code icazə soruşacaq, istifadəçi əmri görüb təsdiqləyir. Bu sessiyada agent əvvəlcədən test faylı yazıbsa, plugin testləri istifadəçinin ayrıca `təsdiq` mesajına qədər bloklayır. Bloklansan, `git diff` ilə dəyişiklikləri göstər və istifadəçidən `təsdiq` yazmasını istə. Uzun testlər üçün timeout 10 dəqiqəyə qədər ola bilər. Çıxışın yalnız sonunu və xülasəsini oxu.
 
 ## 4. Nəticəni təhlil et
 

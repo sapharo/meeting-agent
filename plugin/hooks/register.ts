@@ -1,7 +1,8 @@
 import type { EngineInterface, Register } from 'claude-code'
 
 import { detect, type Probe } from './detect'
-import { commandReason, qaModeCommandReason } from './policy/commands'
+import { commandReason } from './policy/commands'
+import { qaModeCommandReason, runsTests } from './policy/qa-shell'
 import { ALLOWED_PATHS_DEFAULT } from './policy/generated'
 import { checkWrite, isPlaceableSpelling, isSecret, normalize, relativeInside } from './policy/paths'
 
@@ -14,6 +15,10 @@ import { checkWrite, isPlaceableSpelling, isSecret, normalize, relativeInside } 
 type $ = EngineInterface
 
 const QA_MODE = { plugin: 'qa-agent', key: 'qaMode' } as const
+// Agent QA rejimində fayl yazıb, istifadəçi hələ "təsdiq" yazmayıb: test runner-ləri bloklanır
+const REVIEW_PENDING = { plugin: 'qa-agent', key: 'reviewPending' } as const
+const CONFIRM_WORD = 'təsdiq'
+const HUMAN_ORIGINS = new Set(['composer', 'bridge', 'sdk'])
 const EXECUTOR = 'qa-executor'
 const MAX_DEPTH = 64
 
@@ -63,9 +68,22 @@ async function placed($: $, path: string): Promise<string | undefined> {
   return undefined
 }
 
+/**
+ * Layihə kökü: cari qovluqdan yuxarıya doğru `.git` olan ilk qovluq (qovluq və ya worktree-nin
+ * `.git` faylı). Tapılmasa, cari qovluğun özü. Claude alt qovluqda açılsa da siyasət eyni işləyir.
+ */
 async function projectRoot($: $): Promise<string | undefined> {
   const stat = await $.fs.stat(await $.session.cwd(), { resolve: true })
-  return stat.realPath === undefined ? undefined : normalize(stat.realPath)
+  if (stat.realPath === undefined) return undefined
+  const cwd = normalize(stat.realPath)
+  let dir = cwd
+  for (let depth = 0; depth < MAX_DEPTH && dir !== ''; depth++) {
+    if (await $.fs.exists(`${dir}/.git`)) return dir
+    const cut = dir.lastIndexOf('/')
+    if (cut <= 0 || /^[A-Za-z]:$/.test(dir)) break
+    dir = dir.slice(0, cut)
+  }
+  return cwd
 }
 
 /** QA rejimində yazmağa icazə yoxdursa səbəbi, varsa undefined. */
@@ -76,6 +94,8 @@ async function writeDenial($: $, target: string, agentId: string | undefined): P
   if (rel === undefined) return `${target}: layihə qovluğundan kənardadır və ya yolu müəyyən etmək olmur`
   switch (checkWrite(rel)) {
     case 'ok':
+      // yazıya icazə verilir: indi testlər istifadəçinin "təsdiq"-inə qədər bloklanır
+      await $.state.set(REVIEW_PENDING, true)
       return undefined
     case 'forbidden':
       return `${rel}: qadağan olunmuş fayl (git/CI ayarı, agent ayarı, sirr, paket manifesti və ya runner konfiqurasiyası)`
@@ -90,10 +110,16 @@ async function shellDenial($: $, command: string, agentId: string | undefined): 
   if (reason !== undefined) return reason
   if (!(await inQaScope($, agentId))) return undefined
   const qaReason = qaModeCommandReason(command)
-  return qaReason === undefined ? undefined
-    : `QA rejimində icazəli deyil: ${qaReason}. Bu rejimdə Bash yalnız test runner-ləri (mvn, gauge, ` +
+  if (qaReason !== undefined) {
+    return `QA rejimində icazəli deyil: ${qaReason}. Bu rejimdə Bash yalnız test runner-ləri (mvn, gauge, ` +
       'gradle, pytest, npm test) və yalnız-oxuyan git əmrləri üçündür; başqa əmri istifadəçi öz terminalında ' +
       'işlətməli və ya yeni sessiya açmalıdır'
+  }
+  if (runsTests(command) && (await $.state.get(REVIEW_PENDING)).value === true) {
+    return 'agentin yazdığı dəyişikliklər hələ təsdiqlənməyib. Testlər bu kodu icra edir: əvvəl ' +
+      `"git diff" ilə dəyişiklikləri göstər və istifadəçidən yalnız "${CONFIRM_WORD}" sözünü yazmasını istə`
+  }
+  return undefined
 }
 
 /** QA rejimində oxumağa icazə yoxdursa səbəbi: sirr faylları; executor üçün layihədən kənar. */
@@ -107,6 +133,39 @@ async function readDenial($: $, target: string, agentId: string | undefined): Pr
     if (root === undefined || relativeInside(real, root) === undefined) {
       return `${target}: executor layihə qovluğundan kənarı oxuya bilməz`
     }
+  }
+  return undefined
+}
+
+/** Glob pattern-i layihədən kənara çıxa bilərmi: mütləq yol, sürücü, `~` və ya `..` hissəsi. */
+function escapesRoot(pattern: string): boolean {
+  const p = normalize(pattern)
+  return p.startsWith('/') || p.startsWith('~') || /^[A-Za-z]:/.test(p) || p.split('/').includes('..')
+}
+
+type SearchInput = { tool: 'Grep' | 'Glob'; path?: string; pattern: string; glob?: string }
+
+/**
+ * Grep və Glob: Read-dəki qaydaların axtarış üçün qarşılığı.
+ * - QA rejimində: sirr faylının özündə axtarmaq və Grep-in `glob`-u ilə sirr fayllarını seçmək olmaz;
+ * - executor: axtarış qovluğu və pattern-lər layihədən kənara çıxa bilməz.
+ */
+async function searchDenial($: $, input: SearchInput, agentId: string | undefined): Promise<string | undefined> {
+  if (!(await inQaScope($, agentId))) return undefined
+  const base = input.path ?? await $.session.cwd()
+  const real = await placed($, base)
+  if (real === undefined) return `${base}: yolu müəyyən etmək olmur`
+  if (input.path !== undefined && (isSecret(normalize(input.path)) || isSecret(real))) {
+    return `${input.path}: sirr faylıdır`
+  }
+  if (input.tool === 'Grep' && input.glob !== undefined && isSecret(input.glob)) {
+    return `${input.glob}: sirr fayllarında axtarmaq olmaz`
+  }
+  if (await isExecutor($, agentId)) {
+    const root = await projectRoot($)
+    const inside = root !== undefined && (real === root || relativeInside(real, root) !== undefined)
+    const patterns = input.tool === 'Glob' ? [input.pattern] : input.glob !== undefined ? [input.glob] : []
+    if (!inside || patterns.some(escapesRoot)) return `${base}: executor layihə qovluğundan kənarı axtara bilməz`
   }
   return undefined
 }
@@ -168,6 +227,21 @@ export const register: Register = on => {
     return next(e)
   })
 
+  // Diff təsdiqi: yalnız insanın özünün yazdığı "təsdiq" prompt-u qapını açır. Mənbə mühərrikin
+  // qoyduğu origin-dən oxunur: terminal (composer), Remote Control (bridge), VS Code/SDK host-u (sdk).
+  // Başqa sessiyanın modelinin mesajı (peer-send-message), kanal relay-i, planlaşdırılmış tapşırıq,
+  // bildiriş, isMeta və slash əmr prompt-ları sayılmır.
+  on('prompt.submit', async ($, e, next) => {
+    const fromPerson = HUMAN_ORIGINS.has(e.origin?.kind ?? '')
+    const isConfirm = fromPerson && e.isMeta !== true && e.command === undefined &&
+      e.text.trim().toLowerCase() === CONFIRM_WORD
+    if (isConfirm && (await $.state.get(REVIEW_PENDING)).value === true) {
+      await $.state.set(REVIEW_PENDING, false)
+      $.ui.status('QA rejimi: dəyişikliklər təsdiqləndi, testləri işə salmaq olar')
+    }
+    return next(e)
+  })
+
   on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
     const reason = await shellDenial($, e.command, e.agentId)
     return reason ? { deny: denyText($.plugin.name, reason) } : next(e)
@@ -201,6 +275,20 @@ export const register: Register = on => {
     return reason ? { deny: denyText($.plugin.name, reason) } : next(e)
   }).catch(($, e, next) =>
     next.called ? next(e) : { deny: `${$.plugin.name}: fayl yolu yoxlaması xəta verdi.` },
+  )
+
+  on('tool.call', { tool: 'Grep' }, async ($, e, next) => {
+    const reason = await searchDenial($, { tool: 'Grep', path: e.path, pattern: e.pattern, glob: e.glob }, e.agentId)
+    return reason ? { deny: denyText($.plugin.name, reason) } : next(e)
+  }).catch(($, e, next) =>
+    next.called ? next(e) : { deny: `${$.plugin.name}: axtarış yoxlaması xəta verdi.` },
+  )
+
+  on('tool.call', { tool: 'Glob' }, async ($, e, next) => {
+    const reason = await searchDenial($, { tool: 'Glob', path: e.path, pattern: e.pattern }, e.agentId)
+    return reason ? { deny: denyText($.plugin.name, reason) } : next(e)
+  }).catch(($, e, next) =>
+    next.called ? next(e) : { deny: `${$.plugin.name}: axtarış yoxlaması xəta verdi.` },
   )
 
   on('tool.call', { tool: 'Read' }, async ($, e, next) => {

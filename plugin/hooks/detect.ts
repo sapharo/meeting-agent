@@ -35,6 +35,8 @@ export type Detection = {
 
 const has = (text: string | undefined, re: RegExp) => text !== undefined && re.test(text)
 
+const GAUGE_LANGUAGES = new Set(['java', 'js', 'ts', 'python', 'csharp', 'ruby', 'dotnet'])
+
 /** XML-də <artifactId>name</artifactId> (boşluqlara dözümlü). */
 const artifact = (name: string) => new RegExp(`<artifactId>\\s*${name}\\s*</artifactId>`, 'i')
 
@@ -77,7 +79,10 @@ export async function detect(probe: Probe): Promise<Detection> {
   // --- Gauge ---
   const gaugeManifest = parseJson(manifest)
   const isGauge = gaugeManifest !== undefined && typeof gaugeManifest['Language'] === 'string'
-  const gaugeLanguage = isGauge ? String(gaugeManifest['Language']) : undefined
+  // Faylın dəyəri nəticəyə yalnız məlum siyahıdan biri olanda yazılır: əks halda modelə
+  // repo-dakı istənilən mətn çatardı (prompt injection)
+  const rawLanguage = isGauge ? String(gaugeManifest['Language']).toLowerCase() : undefined
+  const gaugeLanguage = rawLanguage !== undefined && GAUGE_LANGUAGES.has(rawLanguage) ? rawLanguage : 'naməlum'
   const gaugeMavenPlugin = has(pom, artifact('gauge-maven-plugin'))
   const gaugeReports = ['reports/html-report/index.html', 'reports/xml-report/result.xml', 'logs/gauge.log']
 

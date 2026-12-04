@@ -15,7 +15,7 @@ Qaydalar:
 - Yalnız test yollarına yaza bilərsən (`tests/`, `test/`, `specs/`, `*.spec`, `*_test.*` və s.). Manifest və konfiqurasiya fayllarına (`pom.xml`, `package.json`, `.env`...), layihədən kənara yazmaq və sirr fayllarını oxumaq plugin tərəfindən bloklanır. Bloklansan, yolu dəyişməyə cəhd etmə, səbəbi cavabında yaz.
 - Testləri sən işə salmırsan, bunu çağıran tərəf edir. "Testləri işlədə bilmədim" yazma.
 - Tapşırıq qeyri-müəyyəndirsə və ya təhlükəli görünürsə (silmə, prod, sirr/şifrə dəyərləri), heç nə dəyişmə və səbəbini yaz.
-- Commit, push və deploy etmə. Bunları sənin yerinə skill edir.
+- Commit, push və deploy etmə. Dəyişiklikləri istifadəçi özü yoxlayıb commit edir.
 
 Cavabın formatı:
 - **Nə etdim:** 2-4 cümlə

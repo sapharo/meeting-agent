@@ -8,9 +8,9 @@ from pathlib import Path
 
 TASKS = [
     {"task": "Login testi yaz", "speaker": "Aynur", "assignee": "Rəşad",
-     "confidence": "yüksək", "dangerous": False, "evidence": "test yaz"},
+     "confidence": "yüksək", "dangerous": False, "evidence": "login üçün yanlış şifrə testi yaz"},
     {"task": "Test bazasını təmizlə", "speaker": "Aynur", "assignee": None,
-     "confidence": "orta", "dangerous": True, "evidence": "test yaz"},
+     "confidence": "orta", "dangerous": True, "evidence": "test bazasını da təmizləyək"},
 ]
 
 # Executor real CLI kimi stream-json ilə çağırılır: hər sətir bir hadisə, sonda "result"
@@ -26,7 +26,8 @@ def counter() -> int:
 
 
 def reply(result, **extra):
-    data = {"result": result, "is_error": False, "total_cost_usd": 0.0, **extra}
+    cost = float(os.environ.get("FAKE_COST", "0"))
+    data = {"result": result, "is_error": False, "total_cost_usd": cost, **extra}
     if STREAM:
         data = {"type": "result", **data}
     print(json.dumps(data))
@@ -114,6 +115,11 @@ def main():
         Path("tests").mkdir(exist_ok=True)
         Path("tests/test_a.py").write_text("x\n", encoding="utf-8")
         reply("yazıldı")
+    elif mode == "stream_then_hang":
+        # alət çağırışından sonra donur: timeout zamanı tool_calls itməməlidir
+        tool_use("Read", file_path=".env")
+        sys.stdout.flush()
+        time.sleep(30)
     elif mode == "stream_no_result":
         tool_use("Read", file_path="a.py")
     elif mode == "ansi_summary":

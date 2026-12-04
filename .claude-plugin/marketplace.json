@@ -6,7 +6,7 @@
   "plugins": [
     {
       "name": "qa-agent",
-      "source": "./",
+      "source": "./plugin",
       "description": "QA agent: lokal Claude Code-da test işlərini görür"
     }
   ],

@@ -10,8 +10,9 @@ type Rule = [RegExp, string]
 const ALWAYS: Rule[] = [
   [/\b(drop|truncate)\s+(table|database|schema)\b/i, 'verilənlər bazasında silmə'],
   [/\b(terraform\s+(apply|destroy)|kubectl\s+(delete|apply)|helm\s+(upgrade|uninstall))\b/i, 'infrastruktur dəyişikliyi'],
-  // prod, prod-db, prodda, production; "product", "produce" kimi sözlər yox
-  [/\bprod(?:uction\b|(?:a|da|dan|u|un)\b|[^a-z]|$)/i, 'prod mühitinə toxunma'],
+  // prod, prodda, proddakı, prodla, prod-db, prod_db, production; product, produce, prodigy yox
+  // (meeting_agent.py-dəki dangerous_patterns ilə eyni)
+  [/\bprod(?!uc|ig)|\bproduction\b/i, 'prod mühitinə toxunma'],
 ]
 
 // Yalnız subagent daxilində bloklanır (QA executor push/merge/deploy etməməlidir)
@@ -65,74 +66,7 @@ const isRecursiveFlag = (arg: string) =>
   /^-rec(u(r(s(e)?)?)?)?$/i.test(arg) || // PowerShell: -Recurse və qısaltmaları
   /^\/s$/i.test(arg) // cmd: rd /s, del /s
 
-// ---------- QA rejimi: Bash/PowerShell üçün icazəli siyahı ----------
-//
-// QA rejimində fayl guard-ı yalnız Write/Edit-i yoxlayır; Bash ilə isə istənilən fayla yazmaq
-// (`echo > pom.xml`) və sirri oxumaq (`cat .env`) olar. Skill-lərə Bash yalnız testləri işə salmaq
-// və git vəziyyətinə baxmaq üçün lazımdır, ona görə QA rejimində yalnız bunlara icazə verilir.
-// Qadağanlar siyahısı yox, icazə siyahısıdır: tanınmayan hər şey rədd edilir.
-
-const RUNNERS = new Set(['mvn', 'mvnw', 'gauge', 'gradle', 'gradlew', 'pytest'])
-const RUNNER_FORBIDDEN_ARGS = /^(deploy|release:.*|install|uninstall|update|site-deploy)$/i
-const READ_ONLY_GIT = new Set(['status', 'diff', 'log', 'show', 'ls-files', 'rev-parse', 'blame', 'branch'])
-const GIT_BRANCH_WRITES = /^(-[dDmMcC]|--delete|--move|--copy|--force|-f|--set-upstream-to|-u|--unset-upstream|--edit-description)$/
-const VERSION_ARGS = new Set(['-v', '--version', '-version', 'version'])
-const PYTHONS = new Set(['python', 'python3', 'py'])
-
-const word = (w: string) => w.replace(/^["']|["']$/g, '')
-
-function qaCommandReason(words: string[]): string | undefined {
-  const [first, ...args] = words.map(word)
-  if (first === undefined) return undefined
-  const name = baseName(first).replace(/\.(cmd|bat)$/i, '')
-  const sub = args[0]
-
-  if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(first)) return 'mühit dəyişəni ilə əmr'
-  if (name === 'cd') return undefined
-  if (RUNNERS.has(name)) {
-    const bad = args.find(a => RUNNER_FORBIDDEN_ARGS.test(a))
-    return bad === undefined ? undefined : `${name} ${bad}`
-  }
-  if (PYTHONS.has(name)) {
-    if (args.length === 1 && sub !== undefined && VERSION_ARGS.has(sub)) return undefined
-    return sub === '-m' && args[1] === 'pytest' ? undefined : `${name} yalnız "-m pytest" ilə`
-  }
-  if (name === 'npm') {
-    const isTest = sub === 'test' || sub === 't' || (sub === 'run' && args[1] === 'test')
-    return isTest ? undefined : 'npm yalnız "npm test" ilə'
-  }
-  if (name === 'git') {
-    if (sub === '--version') return undefined
-    if (sub === undefined || !READ_ONLY_GIT.has(sub)) return `git ${sub ?? ''}`.trim()
-    if (sub === 'branch' && args.slice(1).some(a => GIT_BRANCH_WRITES.test(a) || !a.startsWith('-'))) {
-      return 'git branch yalnız siyahı üçün'
-    }
-    return undefined
-  }
-  if ((name === 'java' || name === 'node' || name === 'javac') && args.length === 1 &&
-    sub !== undefined && VERSION_ARGS.has(sub)) return undefined
-  return `'${first}'`
-}
-
-/**
- * QA rejimində əmr icazəli siyahıdan kənardadırsa səbəbini, deyilsə undefined qaytarır.
- * İcazəlidir: test runner-ləri (mvn, gauge, gradle, pytest, npm test), yalnız-oxuyan git,
- * versiya yoxlamaları, cd; && və ; ilə birləşdirilə bilər. Yönləndirmə (2>&1-dən başqa),
- * pipe və əmr daxilində əmr qadağandır.
- */
-export function qaModeCommandReason(command: string): string | undefined {
-  if (/`|\$\(|<\(|>\(/.test(command)) return 'əmr daxilində əmr'
-  const withoutMerge = command.replace(/\s2>&1\b/g, ' ')
-  if (/[<>]/.test(withoutMerge)) return 'yönləndirmə (fayla yazmaq və ya fayldan oxumaq)'
-  if (/(^|[^|])\|([^|]|$)/.test(withoutMerge)) return 'pipe'
-  if (/(^|[^&])&([^&]|$)/.test(withoutMerge)) return 'arxa planda icra (&)'
-  for (const part of withoutMerge.split(/&&|\|\||;|\r?\n/)) {
-    const words = part.trim().split(/\s+/).filter(Boolean)
-    const reason = qaCommandReason(words)
-    if (reason !== undefined) return reason
-  }
-  return undefined
-}
+// QA rejimində shell üçün icazəli siyahı: ./qa-shell.ts
 
 /** Əmr təhlükəlidirsə səbəbini, deyilsə undefined qaytarır. */
 export function commandReason(command: string, inSubagent: boolean): string | undefined {

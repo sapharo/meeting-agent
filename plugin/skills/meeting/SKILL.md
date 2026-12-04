@@ -63,7 +63,7 @@ Təsdiqlənən hər tapşırıq üçün `/qa-agent:write` skill-inin addımları
 3. **Yaz:** `qa-executor` subagent-i ilə. Promptda digər təsdiqlənmiş tapşırıqları "bunlar ayrıca icra olunacaq, onlar üçün test yazma" qeydi ilə sadala.
 4. **Diff:** `git status --porcelain` və `git diff`. Plandan kənar fayl varsa, dayan.
 
-Sonra soruş: "Yeni testləri işə salım? Testlər bu kompüterdə kod icra edir." Təsdiqdən sonra yalnız yeni və dəyişən testləri işə sal.
+Sonra istifadəçiyə de: "Diff-ə baxın. Testlər bu kompüterdə kod icra edir. İşə salmaq üçün ayrıca mesajda yalnız `təsdiq` yazın." Dayan və cavabı gözlə. Plugin bu sözə qədər test runner-lərini bloklayır, seçim düyməsi ilə verilən cavab qapını açmır. Təsdiqdən sonra yalnız yeni və dəyişən testləri işə sal.
 
 ## 4. Yekun
 

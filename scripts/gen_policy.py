@@ -15,8 +15,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 POLICY = ROOT / "policy" / "policy.json"
 CASES = ROOT / "policy" / "cases.json"
-OUT_POLICY = ROOT / "hooks" / "policy" / "generated.ts"
-OUT_CASES = ROOT / "hooks" / "policy" / "cases.generated.ts"
+OUT_POLICY = ROOT / "plugin" / "hooks" / "policy" / "generated.ts"
+OUT_CASES = ROOT / "plugin" / "hooks" / "policy" / "cases.generated.ts"
 
 HEADER = ("// YARADILIB: python scripts/gen_policy.py ({source}). Əl ilə dəyişməyin:\n"
           "// mənbəni dəyişib skripti yenidən işlədin. Köhnəlməsini testlər yoxlayır.\n")

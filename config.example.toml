@@ -3,6 +3,8 @@
 model = "claude-opus-5-5"
 # Hər Claude çağırışı üçün xərc limiti (USD)
 max_budget_usd = 3.0
+# Bütün işləmənin (extraction + bütün tapşırıqlar) xərc limiti (USD). Dolanda yeni çağırış edilmir
+max_run_budget_usd = 10.0
 claude_timeout_sec = 600
 max_retries = 1
 allowed_tools = ["Read", "Edit", "Write", "Glob", "Grep"]

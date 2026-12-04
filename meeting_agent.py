@@ -51,6 +51,8 @@ DEFAULT_CONFIG = {
     "model": "claude-opus-5-5",
     # Hər Claude çağırışı üçün xərc limiti (USD), --max-budget-usd
     "max_budget_usd": 3.0,
+    # Bütün işləmənin (extraction + bütün tapşırıqlar) xərc limiti (USD)
+    "max_run_budget_usd": 10.0,
     "claude_timeout_sec": 600,
     "max_retries": 1,
     "allowed_tools": ["Read", "Edit", "Write", "Glob", "Grep"],
@@ -74,7 +76,8 @@ DEFAULT_CONFIG = {
     # "şifrə", "token", "http" yoxdur: QA tapşırıqlarında çox işlənir ("yanlış şifrə testi"),
     # hər dəfə təsdiq istəmək diqqəti azaldır. Sirr və şəbəkə əlamətləri isə var.
     "dangerous_patterns": [
-        r"\bprod(?:uction\b|(?:a|da|dan|u|un)\b|[^a-z]|$)",
+        # prod, prodda, proddakı, prodla, prod-db, prod_db, production; product, produce, prodigy yox
+        r"\bprod(?!uc|ig)|\bproduction\b",
         r"\bsil",
         r"\bdelete\b(?!\s*(düymə|button))",
         r"\bdrop\b",
@@ -145,7 +148,8 @@ FALSY_STRINGS = {"false", "no", "xeyr", "yox", "0", ""}
 TEST_SIGNAL = re.compile(
     r"(FAIL|ERROR|Error:|failed|passed|^Ran \d+|^OK\b|AssertionError|Traceback)", re.MULTILINE
 )
-MIN_EVIDENCE_CHARS = 8
+# "test yaz" kimi qısa sitat demək olar hər transkriptdə var və heç nəyi sübut etmir
+MIN_EVIDENCE_CHARS = 20
 
 
 class ConfigError(Exception):
@@ -186,8 +190,8 @@ def load_config(path: str | None) -> dict:
     timeouts = ("claude_timeout_sec", "test_timeout_sec", "setup_timeout_sec")
     if cfg["max_retries"] < 0 or any(cfg[k] <= 0 for k in timeouts):
         raise ConfigError("max_retries >= 0, timeout-lar > 0 olmalıdır")
-    if cfg["max_budget_usd"] <= 0:
-        raise ConfigError("max_budget_usd > 0 olmalıdır")
+    if cfg["max_budget_usd"] <= 0 or cfg["max_run_budget_usd"] <= 0:
+        raise ConfigError("max_budget_usd və max_run_budget_usd > 0 olmalıdır")
     if cfg["log_retention_days"] < 0:
         raise ConfigError("log_retention_days >= 0 olmalıdır (0 = silinmir)")
     if cfg["setup_command"] and not cfg["test_command"]:
@@ -250,10 +254,18 @@ def check_result(data: object) -> dict:
     return data
 
 
-def parse_stream(stdout: str) -> dict:
-    """stream-json: hər sətir bir hadisədir. Son "result" hadisəsi json formatındakı cavabla
-    eynidir. Assistant hadisələrindəki alət çağırışları (hansı fayl oxundu, yazıldı, axtarıldı)
-    şəffaflıq üçün "tool_calls"-a yığılır; faylın məzmunu yazılmır."""
+class ClaudeError(RuntimeError):
+    """Claude Code çağırışı uğursuz oldu. tool_calls: o vaxta qədər edilən alət çağırışları
+    (timeout və ya xəta olanda da log-a düşsün: agentin nə oxuduğu/yazdığı itməsin)."""
+
+    def __init__(self, message: str, tool_calls: list[dict] | None = None):
+        super().__init__(message)
+        self.tool_calls = tool_calls or []
+
+
+def stream_events(stdout: str) -> tuple[dict | None, list[dict]]:
+    """stream-json: hər sətir bir hadisədir. Son "result" hadisəsini və assistant hadisələrindəki
+    alət çağırışlarını (hansı fayl oxundu, yazıldı, axtarıldı) qaytarır; faylın məzmunu yox."""
     result, calls = None, []
     for line in stdout.splitlines():
         try:
@@ -271,9 +283,19 @@ def parse_stream(stdout: str) -> dict:
                                      if k in params}})
         elif event.get("type") == "result":
             result = event
+    return result, calls
+
+
+def parse_stream(stdout: str) -> dict:
+    """stream-json cavabı: son "result" hadisəsi json formatındakı cavabla eynidir,
+    alət çağırışları "tool_calls"-a yığılır."""
+    result, calls = stream_events(stdout)
     if result is None:
-        raise RuntimeError(f"Claude Code gözlənilməz cavab qaytardı:\n{stdout[:500]}")
-    result = check_result(result)
+        raise ClaudeError(f"Claude Code gözlənilməz cavab qaytardı:\n{stdout[:500]}", calls)
+    try:
+        result = check_result(result)
+    except RuntimeError as e:
+        raise ClaudeError(str(e), calls) from None
     result["tool_calls"] = calls
     return result
 
@@ -309,21 +331,34 @@ def run_claude(claude: str, prompt: str, timeout: int, cwd: str | None = None,
                 "--disallowedTools", "Bash,PowerShell"]
     else:
         cmd += ["--tools", ""]
+    extra = {} if os.name == "nt" else {"start_new_session": True}  # killpg üçün ayrıca qrup
     try:
-        r = subprocess.run(cmd, input=prompt, capture_output=True, text=True,
-                           encoding="utf-8", errors="replace", cwd=cwd, timeout=timeout)
-    except subprocess.TimeoutExpired:
-        raise RuntimeError(f"Claude Code {timeout} saniyədə cavab vermədi")
+        proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, text=True, encoding="utf-8",
+                                errors="replace", cwd=cwd, **extra)
     except OSError as e:
-        raise RuntimeError(f"Claude Code işə düşmədi: {e}")
-    if r.returncode != 0:
-        raise RuntimeError(f"Claude Code xətası (kod {r.returncode}):\n{r.stderr.strip()[-1000:]}")
-    if executing:
-        return parse_stream(r.stdout)
+        raise ClaudeError(f"Claude Code işə düşmədi: {e}")
     try:
-        data = json.loads(r.stdout)
+        stdout, stderr = proc.communicate(input=prompt, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        # Bütün proses ağacı dayandırılır (claude.cmd -> node/claude.exe), qismən çıxış oxunur:
+        # timeout-a qədər edilən alət çağırışları log-a düşməlidir
+        kill_tree(proc)
+        try:
+            stdout, _ = proc.communicate(timeout=10)
+        except subprocess.TimeoutExpired:
+            stdout = ""
+        calls = stream_events(stdout or "")[1] if executing else []
+        raise ClaudeError(f"Claude Code {timeout} saniyədə cavab vermədi", calls) from None
+    if proc.returncode != 0:
+        calls = stream_events(stdout)[1] if executing else []
+        raise ClaudeError(f"Claude Code xətası (kod {proc.returncode}):\n{stderr.strip()[-1000:]}", calls)
+    if executing:
+        return parse_stream(stdout)
+    try:
+        data = json.loads(stdout)
     except json.JSONDecodeError:
-        raise RuntimeError(f"Claude Code gözlənilməz cavab qaytardı:\n{r.stdout[:500]}")
+        raise ClaudeError(f"Claude Code gözlənilməz cavab qaytardı:\n{stdout[:500]}")
     return check_result(data)
 
 
@@ -432,10 +467,13 @@ def build_execute_prompt(task: str, others: list[str], allowed_paths: list[str])
                          allowed_paths=", ".join(allowed_paths))
 
 
-# C0/C1 control simvolları (\n və \t-dən başqa) və bidi istiqamət simvolları. ANSI kodları
-# ekranı təmizləyib saxta sətir göstərə, \r sətrin üstünə yaza, bidi mətni tərsinə göstərə bilər.
+# C0/C1 control simvolları (\n və \t-dən başqa), bidi istiqamət simvolları, görünməz simvollar
+# (zero-width, BOM, word joiner, interlinear annotation) və Unicode sətir ayırıcıları. ANSI kodları
+# ekranı təmizləyib saxta sətir göstərə, \r və U+2028 sətri qıra, bidi mətni tərsinə göstərə,
+# görünməz simvol isə eyni görünən iki mətni fərqli edə bilər.
 UNSAFE_TERMINAL = re.compile(
-    "[\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]")
+    "[\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f\\u061c\\u180e\\u200b-\\u200f\\u2028-\\u202e"
+    "\\u2060-\\u2069\\ufeff\\ufff9-\\ufffb]")
 
 
 def safe(text: object) -> str:
@@ -619,15 +657,42 @@ def cleanup_old_logs(folder: Path, days: int) -> int:
 
 # ---------- addımlar ----------
 
-def extract_tasks(claude: str, transcript: str, cfg: dict, log: Logger) -> list[dict]:
+class RunBudget:
+    """Bütün işləmənin xərc limiti (max_run_budget_usd). max_budget_usd isə bir çağırış üçündür.
+    Hər Claude çağırışından əvvəl yoxlanılır: limit dolubsa, yeni çağırış edilmir."""
+
+    def __init__(self, limit_usd: float):
+        self.limit = limit_usd
+        self.spent = 0.0
+
+    def add(self, data: dict) -> None:
+        cost = data.get("total_cost_usd")
+        if isinstance(cost, (int, float)) and not isinstance(cost, bool):
+            self.spent += float(cost)
+
+    @property
+    def exhausted(self) -> bool:
+        return self.spent >= self.limit
+
+    def message(self) -> str:
+        return (f"Bütün işləmənin xərc limiti dolub ({self.spent:.2f} / {self.limit:.2f} USD, "
+                "max_run_budget_usd): yeni Claude çağırışı edilmir (büdcə)")
+
+
+def extract_tasks(claude: str, transcript: str, cfg: dict, log: Logger,
+                  budget: RunBudget | None = None) -> list[dict]:
     prompt = build_extract_prompt(transcript)
     last_err = None
     for attempt in range(cfg["max_retries"] + 1):
+        if budget is not None and budget.exhausted:
+            raise RuntimeError(budget.message())
         # Boş qovluqda işə salınır: heç bir layihənin CLAUDE.md-si və faylları kontekstə düşmür
         with tempfile.TemporaryDirectory(prefix="meeting-agent-extract-",
                                          ignore_cleanup_errors=True) as empty:
             data = run_claude(claude, prompt, cfg["claude_timeout_sec"], cwd=empty,
                               model=cfg["model"], max_budget_usd=cfg["max_budget_usd"])
+        if budget is not None:
+            budget.add(data)
         log.write("extract", attempt=attempt, cost_usd=data.get("total_cost_usd"),
                   raw=data["result"])
         try:
@@ -885,12 +950,19 @@ def run_step(name: str, workdir: str, command: str, timeout: int) -> tuple[bool,
 
 
 def execute_tasks(claude: str, workdir: str, tasks: list[str], cfg: dict, log: Logger,
-                  trailers: dict[str, str] | None = None) -> list[dict]:
+                  trailers: dict[str, str] | None = None,
+                  budget: RunBudget | None = None) -> list[dict]:
     """Hər tapşırığı ayrıca icra və commit edir. trailers commit mesajının sonuna yazılır
     (Agent-Run, Model, Transcript-SHA256, Approved-by...): commit-in agentə aid olduğu görünür."""
     results: list[dict] = []
     trailer_text = "\n".join(f"{k}: {v}" for k, v in (trailers or {}).items())
     for n, task in enumerate(tasks):
+        if budget is not None and budget.exhausted:
+            print(safe(f"\n{budget.message()}. Qalan tapşırıqlar icra olunmadı."))
+            log.write("budget_exhausted", spent_usd=budget.spent, limit_usd=budget.limit,
+                      remaining=tasks[n:])
+            results.extend({"task": t, "status": "icra olunmadı (büdcə)"} for t in tasks[n:])
+            break
         print(safe(f"\n[{n + 1}/{len(tasks)}] İcra olunur: {task}"))
         # indeks ilə: eyni mətnli iki tapşırıq bir-birini "digər tapşırıq" kimi görsün
         others = [t for j, t in enumerate(tasks) if j != n]
@@ -899,9 +971,12 @@ def execute_tasks(claude: str, workdir: str, tasks: list[str], cfg: dict, log: L
                               cfg["claude_timeout_sec"], cwd=workdir,
                               allowed_tools=cfg["allowed_tools"], model=cfg["model"],
                               max_budget_usd=cfg["max_budget_usd"])
+            if budget is not None:
+                budget.add(data)
         except RuntimeError as e:
             print(safe(e))
-            log.write("execute_error", task=task, error=str(e))
+            log.write("execute_error", task=task, error=str(e),
+                      tool_calls=getattr(e, "tool_calls", []))
             results.append({"task": task, "status": "xəta"})
             if not try_discard(workdir, tasks[n + 1:], results, log):
                 break
@@ -1055,7 +1130,8 @@ def run(args: argparse.Namespace) -> int:
               old_logs_removed=removed_logs)
 
     print("Transkript analiz olunur...")
-    tasks = extract_tasks(claude, transcript, cfg, log)
+    budget = RunBudget(cfg["max_run_budget_usd"])
+    tasks = extract_tasks(claude, transcript, cfg, log, budget)
     log.write("tasks", tasks=tasks)
     if not tasks:
         print("Heç bir aydın tapşırıq tapılmadı.")
@@ -1084,16 +1160,21 @@ def run(args: argparse.Namespace) -> int:
     tests = None
     with agent_worktree(repo, branch, base_sha) as workdir:
         print(f"\nBranch yaradıldı: {branch} (bazası: {base_branch} @ {base_sha[:12]})")
-        results = execute_tasks(claude, workdir, approved, cfg, log, trailers)
-        if cfg["test_command"] and any(r.get("commit") for r in results):
-            tests = review_and_test(repo, workdir, base_sha, branch, cfg, log)
+        results = execute_tasks(claude, workdir, approved, cfg, log, trailers, budget)
+        if any(r.get("commit") for r in results):
+            if cfg["test_command"]:
+                tests = review_and_test(repo, workdir, base_sha, branch, cfg, log)
+            else:
+                # test əmri olmasa da dəyişikliklər yerində göstərilir (şəffaflıq)
+                show_review(repo, base_sha, branch)
 
     # Commit olmayıbsa, agentin özü yaratdığı boş branch silinir (ucu hələ də baza commit-idir)
     empty_branch = git(repo, "rev-parse", branch) == base_sha
     if empty_branch:
         git_ok(repo, "branch", "-D", branch)
 
-    log.write("done", results=results, tests=tests_verdict(tests), branch_deleted=empty_branch)
+    log.write("done", results=results, tests=tests_verdict(tests), branch_deleted=empty_branch,
+              cost_usd=round(budget.spent, 6))
     print("\nYekun:")
     for r in results:
         commit = f" [{r['commit']}]" if r.get("commit") else ""
@@ -1126,10 +1207,9 @@ def main() -> None:
 
     try:
         sys.exit(run(args))
-    except ConfigError as e:
-        sys.exit(f"Xəta: {e}")
-    except RuntimeError as e:
-        sys.exit(f"Xəta: {e}")
+    except (ConfigError, RuntimeError) as e:
+        # xəta mətnində Claude-un stderr-i və ya modelin cavabı ola bilər: ekrana təmiz çıxsın
+        sys.exit(safe(f"Xəta: {e}"))
     except KeyboardInterrupt:
         sys.exit("\nDayandırıldı.")
 
