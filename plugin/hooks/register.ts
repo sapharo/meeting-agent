@@ -123,20 +123,40 @@ async function shellDenial($: $, command: string, agentId: string | undefined): 
   return undefined
 }
 
+const dirName = (path: string) => path.slice(0, Math.max(path.lastIndexOf('/'), 0))
+const baseNameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1)
+
 /**
- * Claude Code-un bu sessiya üçün yazdığı çıxış qovluqları: uzun alət çıxışı (`<transkript>/tool-results`,
- * Bash nəticəsindəki persistedOutputPath) və arxa plan tapşırıqları (`<scratchpad-ın yanında>/tasks`).
- * Model onları Read ilə oxuyur, məsələn uzun `mvn test` çıxışını. Transkriptin özü və başqa sessiyalar daxil deyil.
+ * `base/<id>/<leaf>` qovluğunun real yolu, yalnız `<id>` və `<leaf>` symlink deyilsə: real yol
+ * `real(base)/<id>/<leaf>` olmalıdır. Symlink olsaydı, istisna onun hədəfini (məs. ev qovluğunu) açardı.
+ */
+async function ownDir($: $, base: string, id: string, leaf: string): Promise<string | undefined> {
+  const [realBase, realDir] = await Promise.all([placed($, base), placed($, `${base}/${id}/${leaf}`)])
+  if (realBase === undefined || realDir === undefined) return undefined
+  return realDir === `${realBase}/${id}/${leaf}` ? realDir : undefined
+}
+
+/**
+ * Claude Code-un YALNIZ bu sessiya üçün yazdığı çıxış qovluqları. Yollar pattern-dən yox,
+ * `$.session.info()`-nun verdiyi dəqiq yollardan hesablanır:
+ * - `<projects>/<layihə>/<id>.jsonl` -> `<projects>/<layihə>/<id>/tool-results`: uzun alət çıxışı
+ *   (Bash nəticəsindəki persistedOutputPath);
+ * - `<temp>/<id>/scratchpad` -> `<temp>/<id>/tasks`: arxa plan tapşırıqlarının çıxışı. Yalnız
+ *   scratchpad-ın qovluğu sessiyanın id-si ilə adlanırsa: ortaq qovluq başqa sessiyaları da açardı.
+ * Model onları Read ilə oxuyur, məsələn uzun `mvn test` çıxışını. Transkriptin özü, başqa sessiyalar
+ * və symlink ilə kənara aparan qovluqlar daxil deyil.
  */
 async function sessionOutputDirs($: $): Promise<string[]> {
   const { transcriptPath, scratchpadDir } = await $.session.info()
-  const dirs: string[] = []
   const transcript = normalize(transcriptPath)
-  if (/\.jsonl$/i.test(transcript)) dirs.push(`${transcript.replace(/\.jsonl$/i, '')}/tool-results`)
-  const scratchpad = scratchpadDir === undefined ? '' : normalize(scratchpadDir)
-  if (scratchpad.includes('/')) dirs.push(`${scratchpad.slice(0, scratchpad.lastIndexOf('/'))}/tasks`)
-  const real = await Promise.all(dirs.map(dir => placed($, dir)))
-  return real.filter((dir): dir is string => dir !== undefined)
+  const match = /^(.+)\/([^/]+)\.jsonl$/i.exec(transcript)
+  if (match === null) return []
+  const [, projectDir = '', id = ''] = match
+  const candidates = [ownDir($, projectDir, id, 'tool-results')]
+  const sessionTemp = scratchpadDir === undefined ? '' : dirName(normalize(scratchpadDir))
+  const tempName = baseNameOf(sessionTemp)
+  if (sessionTemp !== '' && tempName === id) candidates.push(ownDir($, dirName(sessionTemp), tempName, 'tasks'))
+  return (await Promise.all(candidates)).filter((dir): dir is string => dir !== undefined)
 }
 
 const isInside = (real: string, dir: string) => real === dir || relativeInside(real, dir) !== undefined

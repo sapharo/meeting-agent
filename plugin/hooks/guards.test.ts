@@ -22,6 +22,9 @@ const EXISTING = new Set([
   '/home/qa/.claude/projects/p/s2/tool-results/b9.txt',
   '/tmp', '/tmp/claude', '/tmp/claude/s1', '/tmp/claude/s1/scratchpad', '/tmp/claude/s1/tasks',
   '/tmp/claude/s1/tasks/t1.output', '/tmp/claude/s2', '/tmp/claude/s2/tasks', '/tmp/claude/s2/tasks/t9.output',
+  // hücum fixture-ləri: s3-ün tool-results qovluğu ev qovluğuna symlink-dir; "shared" heç bir sessiyanın id-si deyil
+  '/home/qa/notes.txt', '/home/qa/.claude/projects/p/s3.jsonl', '/home/qa/.claude/projects/p/s3',
+  '/tmp/claude/shared', '/tmp/claude/shared/scratchpad', '/tmp/claude/shared/tasks', '/tmp/claude/shared/tasks/x.output',
 ])
 const TOOL_OUTPUT = '/home/qa/.claude/projects/p/s1/tool-results/b1.txt'
 const TASK_OUTPUT = '/tmp/claude/s1/tasks/t1.output'
@@ -31,6 +34,9 @@ const LINKS = new Map([
   ['/repo/tests/link', '/repo/pom.xml'],
   ['/repo/tests/outlink', '/etc/passwd'],
   ['/repo/tests/outdir', '/other'],
+  ['/home/qa/.claude/projects/p/s1/tool-results/evil', '/other/readme.md'], // çıxış qovluğunun içindən kənara
+  ['/home/qa/.claude/projects/p/s3/tool-results', '/home/qa'], // çıxış qovluğunun özü symlink
+  ['/home/qa/.claude/projects/p/s4', '/home/qa'], // sessiya qovluğu symlink
 ])
 
 /** Mövcud olmayan yol üçün undefined. Windows-da mühərrik `/repo`-nu `c:\repo` kimi ötürür. */
@@ -57,18 +63,19 @@ type Options = {
   statError?: string
   cwd?: string
   sessionInfoError?: string
+  sessionInfo?: { transcriptPath: string; scratchpadDir?: string }
 }
+
+const SESSION_S1 = { transcriptPath: '/home/qa/.claude/projects/p/s1.jsonl', scratchpadDir: '/tmp/claude/s1/scratchpad' }
 
 /**
  * Mühərriki simulyasiya edir. $ üzərindəki çağırışlara { value } ilə cavab verilir, rədd
  * { deny } ilə (real mühərrik kimi " failed: ENOENT" mesajı ilə). tool.call-un sonu "ran"
  * qaytarır, yəni guard icazə veribsə çağırış icra olunur.
  */
-function engine(on: On, { agents = [], statError, cwd = ROOT, sessionInfoError }: Options = {}) {
+function engine(on: On, { agents = [], statError, cwd = ROOT, sessionInfoError, sessionInfo = SESSION_S1 }: Options = {}) {
   on('session.cwd', () => ({ value: cwd }))
-  on('session.info', () => sessionInfoError !== undefined ? { deny: sessionInfoError } as never : ({
-    value: { transcriptPath: '/home/qa/.claude/projects/p/s1.jsonl', scratchpadDir: '/tmp/claude/s1/scratchpad' },
-  }) as never)
+  on('session.info', () => (sessionInfoError !== undefined ? { deny: sessionInfoError } : { value: sessionInfo }) as never)
   on('fs.exists', (_$, e) => {
     const path = typeof e === 'string' ? e : String((e as { path?: string }).path ?? '')
     return { value: resolve(path) !== undefined } as never
@@ -193,6 +200,49 @@ test('QA rejimində sirr faylları oxunmur; executor layihədən kənarı oxumur
   // executor sessiyanın çıxış qovluqlarını da oxumur
   expect(denied(await read(TOOL_OUTPUT, 'ex1'))).toBe(true)
   expect(String((await read('/other/readme.md')).deny)).toContain('kənar')
+})
+
+test('çıxış qovluğu istisnası yalnız cari sessiyanın öz qovluğudur: symlink və .. ilə kənara çıxmaq olmur', async ($, on) => {
+  engine(on)
+  await enableQaMode($)
+  const read = (file_path: string) => $.tool.call({ tool: 'Read', file_path })
+  const grep = (path: string) => $.tool.call({ tool: 'Grep', pattern: 'x', path } as never)
+  const outside = [
+    '/home/qa/.claude/projects/p/s1/tool-results/evil', // içəridəki symlink -> /other/readme.md
+    '/home/qa/.claude/projects/p/s1/tool-results/../../s2/tool-results/b9.txt',
+    '/home/qa/.claude/projects/p/s1/tool-results/..',
+    '/home/qa/.claude/projects/p/s1/tool-results/../../s1.jsonl',
+    '/tmp/claude/s1/tasks/../../s2/tasks/t9.output',
+    '/home/qa/.claude/projects/p',
+  ]
+  for (const path of outside) {
+    expect({ path, read: denied(await read(path)) }).toEqual({ path, read: true })
+    expect({ path, grep: denied(await grep(path)) }).toEqual({ path, grep: true })
+  }
+  expect(denied(await grep('/home/qa/.claude/projects/p/s1/tool-results'))).toBe(false)
+})
+
+test('çıxış qovluğunun özü symlink-dirsə, istisna verilmir', async ($, on) => {
+  engine(on, { sessionInfo: { transcriptPath: '/home/qa/.claude/projects/p/s3.jsonl' } })
+  await enableQaMode($)
+  // s3/tool-results -> /home/qa: istisna ev qovluğunu açmamalıdır
+  expect(denied(await $.tool.call({ tool: 'Read', file_path: '/home/qa/notes.txt' }))).toBe(true)
+  expect(denied(await $.tool.call({ tool: 'Read', file_path: '/home/qa/.claude/projects/p/s3/tool-results/notes.txt' }))).toBe(true)
+})
+
+test('sessiya qovluğunun özü symlink-dirsə, istisna verilmir', async ($, on) => {
+  engine(on, { sessionInfo: { transcriptPath: '/home/qa/.claude/projects/p/s4.jsonl' } })
+  await enableQaMode($)
+  // s4 -> /home/qa: tool-results /home/qa/tool-results olardı; mövcud olmasa da istisna verilməməlidir
+  expect(denied(await $.tool.call({ tool: 'Grep', pattern: 'x', path: '/home/qa/.claude/projects/p/s4/tool-results' } as never))).toBe(true)
+})
+
+test('tasks istisnası yalnız scratchpad cari sessiyanın qovluğundadırsa verilir', async ($, on) => {
+  engine(on, { sessionInfo: { transcriptPath: '/home/qa/.claude/projects/p/s1.jsonl', scratchpadDir: '/tmp/claude/shared/scratchpad' } })
+  await enableQaMode($)
+  // "shared" sessiyanın id-si (s1) deyil: bu, bir neçə sessiyanın ortaq qovluğu ola bilər
+  expect(denied(await $.tool.call({ tool: 'Read', file_path: '/tmp/claude/shared/tasks/x.output' }))).toBe(true)
+  expect(denied(await $.tool.call({ tool: 'Read', file_path: TOOL_OUTPUT }))).toBe(false) // tool-results yenə işləyir
 })
 
 test('QA rejimində sessiyanın çıxış qovluqlarını müəyyən etmək olmursa, kənar oxunmur (fail-closed)', async ($, on) => {

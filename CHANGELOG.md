@@ -18,7 +18,10 @@ Format: hər buraxılış üçün nə dəyişdi, xüsusilə **davranış dəyiş
 
 **Davranış dəyişiklikləri**
 - **Diff qapısı sessiyanın başlanğıcında bağlıdır.** Səbəb: agent sessiya A-da test yazırdı, istifadəçi `təsdiq` yazmadan bağlayırdı, yeni sessiyada `/qa-agent:run` təsdiqlənməmiş kodu işə salırdı. İndi QA rejimi sessiyada açılanda testlər bir dəfə `təsdiq` tələb edir. `run` skill-i əvvəlcə `git status` və diff-i göstərir. Skill-in təkrar çağırılması təsdiqi sıfırlamır.
-- **QA rejimində əsas sessiya da layihədən kənarı oxumur və axtarmır** (əvvəl yalnız `qa-executor`). İstisna: Claude Code-un bu sessiya üçün yazdığı çıxış qovluqları (`tool-results`, `tasks`), çünki uzun `mvn test` çıxışı orada saxlanılır. Qovluqları müəyyən etmək olmursa, kənar oxunmur.
+- **QA rejimində əsas sessiya da layihədən kənarı oxumur və axtarmır** (əvvəl yalnız `qa-executor`). İstisna: Claude Code-un yalnız bu sessiya üçün yazdığı çıxış qovluqları (`<id>/tool-results`, `<id>/tasks`), çünki uzun `mvn test` çıxışı orada saxlanılır.
+  - Yollar `$.session.info()`-nun dəqiq yollarından hesablanır, pattern işlədilmir. `tasks` yalnız scratchpad-ın qovluğu sessiyanın id-si ilə adlananda verilir.
+  - Symlink olan sessiya və ya çıxış qovluğu üçün istisna verilmir. İçəridəki symlink və `..` real yola görə yoxlanılır.
+  - Qovluqları müəyyən etmək olmursa, kənar oxunmur.
 - **Gauge-un `env/**/*.properties` faylları sirr sayılır.** Onlarda test mühitinin parolu ola bilər. Agent mühitin adını görür, faylın məzmununu görmür.
 
 **Sənədlər**
