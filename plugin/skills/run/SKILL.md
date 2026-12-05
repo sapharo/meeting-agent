@@ -34,11 +34,15 @@ Filtr: `$ARGUMENTS`. Boşdursa, bütün testlər.
   - Maven-də uğursuz test siniflərini `target/surefire-reports/`-dan tap və yalnız onları `-Dtest=` ilə işə sal.
 - **Selenium** aşkarlanıbsa:
   - UI testlərinin uzun çəkdiyini və brauzer açacağını de;
-  - headless rejim və brauzer seçimini layihənin öz parametrlərindən tap (README, `pom.xml` profilləri, `env/*.properties`), tapmasan soruş, parametr uydurma.
+  - headless rejim və brauzer seçimini layihənin öz parametrlərindən tap (README, `pom.xml` profilləri), tapmasan soruş. `env/**/*.properties` fayllarında parol ola bilər, ona görə plugin onları oxumağa icazə vermir; mühitin adını (`env/` altındakı qovluq adları) Glob ilə görə bilərsən, parametr uydurma.
 
 ## 3. İşə sal
 
-Əmri Bash ilə işə sal. Claude Code icazə soruşacaq, istifadəçi əmri görüb təsdiqləyir. Bu sessiyada agent əvvəlcədən test faylı yazıbsa, plugin testləri istifadəçinin ayrıca `təsdiq` mesajına qədər bloklayır. Bloklansan, `git diff` ilə dəyişiklikləri göstər və istifadəçidən `təsdiq` yazmasını istə. Uzun testlər üçün timeout 10 dəqiqəyə qədər ola bilər. Çıxışın yalnız sonunu və xülasəsini oxu.
+Plugin sessiyada testləri ilk dəfə işə salmazdan əvvəl, eləcə də agent hər dəfə fayl yazandan sonra, istifadəçinin ayrıca `təsdiq` mesajını tələb edir. Səbəb: repo-da əvvəlki sessiyadan qalmış, təsdiqlənməmiş test kodu ola bilər. Ona görə:
+- `git status --porcelain` və `git diff --stat` göstər. Commit olunmamış test faylları varsa, onların `git diff`-ini də göstər. Repo təmizdirsə, bunu de.
+- İstifadəçiyə de: "Testlər bu kodu icra edəcək. İşə salmaq üçün ayrıca mesajda yalnız `təsdiq` yazın." Cavabı gözlə. Təsdiqi seçim sualı ilə istəmə, çünki seçim düyməsi qapını açmır.
+
+Sonra əmri Bash ilə işə sal. Claude Code icazə soruşacaq, istifadəçi əmri görüb təsdiqləyir. Uzun testlər üçün timeout 10 dəqiqəyə qədər ola bilər. Çıxışın yalnız sonunu və xülasəsini oxu. Çıxış çox uzundursa, Claude Code onu sessiyanın faylına yazır: o faylı Read və ya Grep ilə oxumaq olar.
 
 ## 4. Nəticəni təhlil et
 

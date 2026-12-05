@@ -5,6 +5,27 @@ Format: hər buraxılış üçün nə dəyişdi, xüsusilə **davranış dəyiş
 Ətraflı iş hesabatları (niyə, necə yoxlanıldı, açıq qalanlar): [docs/changes/](docs/changes/).
 - 0.2.0 və 0.3.0: [2026-12-04-qa-agent-0.2-0.3.md](docs/changes/2026-12-04-qa-agent-0.2-0.3.md)
 - 0.4.0: [2026-12-04-qa-agent-0.4.md](docs/changes/2026-12-04-qa-agent-0.4.md)
+- 0.5.0: [2026-12-05-qa-agent-0.5.md](docs/changes/2026-12-05-qa-agent-0.5.md)
+
+## 0.5.0 (2026-12-05)
+
+0.4.0-ın review-u. Hər düzəliş əvvəlcə uğursuz olan testlə gəlib, yeni guard-lar mutasiya ilə yoxlanılıb.
+
+**Təhlükəsizlik**
+- **Runner yalnız adı ilə və ya kökdəki wrapper ilə işə salınır.** Əvvəl `baseName` yolu atırdı, ona görə `./tests/mvn.cmd test` və ya `cd tests && ../../outside/mvn test` kimi əmrlər keçirdi, yəni istənilən proqram işə düşə bilirdi. İndi icazəlidir: `mvn`, `gauge`... və kökdəki `./mvnw`, `./mvnw.cmd`, `./gradlew`, `./gradlew.bat` (əvvəl `cd` olmayıbsa).
+- **Test yollarında skript və runner adlı fayl yazmaq qadağandır:** `*.cmd`, `*.bat`, `*.ps1`, `*.psm1`, `*.sh`, `*.exe` və `mvn`, `gauge`, `gradle`, `pytest`, `npm`, `git`, `java`, `python`...
+- **Glob/Grep pattern-ində brace yoxlanılır:** `{..,x}/**`, `{/etc,x}/**` rədd edilir.
+
+**Davranış dəyişiklikləri**
+- **Diff qapısı sessiyanın başlanğıcında bağlıdır.** Səbəb: agent sessiya A-da test yazırdı, istifadəçi `təsdiq` yazmadan bağlayırdı, yeni sessiyada `/qa-agent:run` təsdiqlənməmiş kodu işə salırdı. İndi QA rejimi sessiyada açılanda testlər bir dəfə `təsdiq` tələb edir. `run` skill-i əvvəlcə `git status` və diff-i göstərir. Skill-in təkrar çağırılması təsdiqi sıfırlamır.
+- **QA rejimində əsas sessiya da layihədən kənarı oxumur və axtarmır** (əvvəl yalnız `qa-executor`). İstisna: Claude Code-un bu sessiya üçün yazdığı çıxış qovluqları (`tool-results`, `tasks`), çünki uzun `mvn test` çıxışı orada saxlanılır. Qovluqları müəyyən etmək olmursa, kənar oxunmur.
+- **Gauge-un `env/**/*.properties` faylları sirr sayılır.** Onlarda test mühitinin parolu ola bilər. Agent mühitin adını görür, faylın məzmununu görmür.
+
+**Sənədlər**
+- SECURITY.md: yol göstərilmədən `git log -p`, `git show HEAD`, `git diff` izlənən sirri göstərə bilər (məhdudiyyət 3); `--resume`-dan sonra qapının bağlı başlaması (məhdudiyyət 4).
+
+**Regression**
+- `scripts/check.py`: `$.session.info` icazəli siyahıya əlavə olundu (yalnız oxuyur: sessiyanın qovluqları).
 
 ## 0.4.0 (2026-12-04)
 

@@ -69,7 +69,25 @@ export const FORBIDDEN_PATHS: readonly string[] = [
   "**/karma.conf.*",
   "**/babel.config.*",
   "**/.babelrc*",
-  "**/tsconfig*.json"
+  "**/tsconfig*.json",
+  "**/*.cmd",
+  "**/*.bat",
+  "**/*.ps1",
+  "**/*.psm1",
+  "**/*.sh",
+  "**/*.exe",
+  "**/mvn",
+  "**/gradle",
+  "**/gauge",
+  "**/pytest",
+  "**/npm",
+  "**/npx",
+  "**/node",
+  "**/git",
+  "**/java",
+  "**/python",
+  "**/python3",
+  "**/py"
 ]
 
 export const SECRET_READ_PATHS: readonly string[] = [
@@ -94,5 +112,6 @@ export const SECRET_READ_PATHS: readonly string[] = [
   "**/.gradle/gradle.properties",
   "**/.pgpass",
   "**/.kube/**",
-  "**/.docker/config.json"
+  "**/.docker/config.json",
+  "**/env/**/*.properties"
 ]

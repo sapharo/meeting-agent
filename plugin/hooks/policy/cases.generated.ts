@@ -163,6 +163,50 @@ export const WRITE_CASES: readonly Case[] = [
   [
     "tests/.pytest.ini",
     "forbidden"
+  ],
+  [
+    "tests/mvn.cmd",
+    "forbidden"
+  ],
+  [
+    "tests/run.sh",
+    "forbidden"
+  ],
+  [
+    "tests/setup.bat",
+    "forbidden"
+  ],
+  [
+    "tests/helper.ps1",
+    "forbidden"
+  ],
+  [
+    "tests/Tool.EXE",
+    "forbidden"
+  ],
+  [
+    "tests/mvn",
+    "forbidden"
+  ],
+  [
+    "src/test/resources/gauge",
+    "forbidden"
+  ],
+  [
+    "tests/pytest",
+    "forbidden"
+  ],
+  [
+    "tests/bin/git",
+    "forbidden"
+  ],
+  [
+    "tests/gauge/login.spec",
+    "ok"
+  ],
+  [
+    "src/test/java/MvnHelperTest.java",
+    "ok"
   ]
 ]
 
@@ -222,6 +266,26 @@ export const READ_CASES: readonly Case[] = [
   [
     "home/qa/.docker/config.json",
     "secret"
+  ],
+  [
+    "env/default/default.properties",
+    "secret"
+  ],
+  [
+    "env/staging/user.properties",
+    "secret"
+  ],
+  [
+    "src/test/resources/env/qa/db.properties",
+    "secret"
+  ],
+  [
+    "env/default/js.properties",
+    "secret"
+  ],
+  [
+    "specs/env.spec",
+    "ok"
   ],
   [
     "src/test/resources/settings.xml",

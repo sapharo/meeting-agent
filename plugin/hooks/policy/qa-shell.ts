@@ -12,6 +12,8 @@
 //   təhlilimiz fərqlənə biləcək hər yerdə rədd edilir: `$`, backtick, `\`, dırnaqsız `* ? [ ] { } ~`,
 //   bağlanmamış dırnaq.
 // - Yollar layihənin içində qalmalıdır: mütləq yol, `..` və `~` rədd edilir.
+// - Proqram PATH-dəki çılpaq adla (`mvn`, `gauge`) və ya layihə kökündəki wrapper ilə (`./mvnw`)
+//   işə salınır. Yol ilə yazılan proqram (`tests/mvn.cmd`) adı runner-ə oxşasa da istənilən kod ola bilər.
 
 import { isSecret } from './paths'
 
@@ -242,11 +244,24 @@ function gitReason(args: string[]): string | undefined {
 
 const baseName = (w: string) => w.replace(/^.*[\\/]/, '').replace(/\.(exe|cmd|bat)$/i, '').toLowerCase()
 const PYTHONS = new Set(['python', 'python3', 'py'])
+// Layihə kökündəki Maven/Gradle wrapper-ləri. Onları yazmaq qadağandır (policy.json: mvnw*, gradlew*).
+const ROOT_WRAPPERS = new Set(['./mvnw', './mvnw.cmd', './gradlew', './gradlew.bat'])
 
-function qaCommandReason(words: string[]): string | undefined {
+/** Proqramın yazılışı: çılpaq ad və ya kökdəki wrapper (əvvəl `cd` olmayıbsa); deyilsə rədd səbəbi. */
+function programReason(first: string, changedDir: boolean): string | undefined {
+  if (!first.includes('/')) return undefined
+  if (ROOT_WRAPPERS.has(first.toLowerCase())) {
+    return changedDir ? `'${first}': wrapper yalnız layihə kökündən, cd-siz` : undefined
+  }
+  return `'${first}': proqram yalnız adı ilə (mvn, gauge...) və ya kökdəki ./mvnw, ./gradlew ilə işə salınır`
+}
+
+function qaCommandReason(words: string[], changedDir: boolean): string | undefined {
   const [first, ...args] = words
   if (first === undefined) return undefined
   if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(first)) return 'mühit dəyişəni ilə əmr'
+  const programIssue = programReason(first, changedDir)
+  if (programIssue !== undefined) return programIssue
   const name = baseName(first)
   switch (name) {
     case 'cd':
@@ -305,9 +320,11 @@ export function runsTests(command: string): boolean {
 export function qaModeCommandReason(command: string): string | undefined {
   const parsed = parseShell(command)
   if ('error' in parsed) return parsed.error
+  let changedDir = false
   for (const words of parsed.commands) {
-    const reason = qaCommandReason(words)
+    const reason = qaCommandReason(words, changedDir)
     if (reason !== undefined) return reason
+    changedDir ||= words[0] !== undefined && baseName(words[0]) === 'cd'
   }
   return undefined
 }

@@ -37,6 +37,7 @@ ALLOWED_CALLS = {
     "$.fs.read",         # qa_detect: sabit adlı konfiqurasiya faylları (512 KB-a qədər)
     "$.fs.stat",         # real yolu (symlink) həll etmək
     "$.session.cwd",     # layihə kökü
+    "$.session.info",    # sessiyanın çıxış qovluqları (uzun alət çıxışını oxumaq üçün)
     "$.state.get",       # QA rejimi
     "$.state.set",       # QA rejimi
     "$.tool.register",   # qa_detect alətini elan etmək

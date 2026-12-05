@@ -14,7 +14,18 @@ const EXISTING = new Set([
   '/', '/repo', '/repo/.git', '/repo/tests', '/repo/tests/test_old.py', '/repo/src', '/repo/src/app.py',
   '/repo/src/test', '/repo/src/test/java',
   '/repo/pom.xml', '/repo/.env', '/repo/specs', '/other', '/other/readme.md', '/etc', '/etc/passwd',
+  // Claude Code-un sessiya qovluqları: uzun alət çıxışı (tool-results) və arxa plan tapşırıqları (tasks)
+  '/home', '/home/qa', '/home/qa/.claude', '/home/qa/.claude/projects', '/home/qa/.claude/projects/p',
+  '/home/qa/.claude/projects/p/s1.jsonl', '/home/qa/.claude/projects/p/s1',
+  '/home/qa/.claude/projects/p/s1/tool-results', '/home/qa/.claude/projects/p/s1/tool-results/b1.txt',
+  '/home/qa/.claude/projects/p/s2', '/home/qa/.claude/projects/p/s2/tool-results',
+  '/home/qa/.claude/projects/p/s2/tool-results/b9.txt',
+  '/tmp', '/tmp/claude', '/tmp/claude/s1', '/tmp/claude/s1/scratchpad', '/tmp/claude/s1/tasks',
+  '/tmp/claude/s1/tasks/t1.output', '/tmp/claude/s2', '/tmp/claude/s2/tasks', '/tmp/claude/s2/tasks/t9.output',
 ])
+const TOOL_OUTPUT = '/home/qa/.claude/projects/p/s1/tool-results/b1.txt'
+const TASK_OUTPUT = '/tmp/claude/s1/tasks/t1.output'
+const OTHER_SESSION_OUTPUTS = ['/home/qa/.claude/projects/p/s2/tool-results/b9.txt', '/tmp/claude/s2/tasks/t9.output']
 // symlink -> hədəf (mütləq yol)
 const LINKS = new Map([
   ['/repo/tests/link', '/repo/pom.xml'],
@@ -41,15 +52,23 @@ function resolve(path: string): string | undefined {
   return cur === '' ? '/' : cur
 }
 
-type Options = { agents?: { id: string; type: string }[]; statError?: string; cwd?: string }
+type Options = {
+  agents?: { id: string; type: string }[]
+  statError?: string
+  cwd?: string
+  sessionInfoError?: string
+}
 
 /**
  * Mühərriki simulyasiya edir. $ üzərindəki çağırışlara { value } ilə cavab verilir, rədd
  * { deny } ilə (real mühərrik kimi " failed: ENOENT" mesajı ilə). tool.call-un sonu "ran"
  * qaytarır, yəni guard icazə veribsə çağırış icra olunur.
  */
-function engine(on: On, { agents = [], statError, cwd = ROOT }: Options = {}) {
+function engine(on: On, { agents = [], statError, cwd = ROOT, sessionInfoError }: Options = {}) {
   on('session.cwd', () => ({ value: cwd }))
+  on('session.info', () => sessionInfoError !== undefined ? { deny: sessionInfoError } as never : ({
+    value: { transcriptPath: '/home/qa/.claude/projects/p/s1.jsonl', scratchpadDir: '/tmp/claude/s1/scratchpad' },
+  }) as never)
   on('fs.exists', (_$, e) => {
     const path = typeof e === 'string' ? e : String((e as { path?: string }).path ?? '')
     return { value: resolve(path) !== undefined } as never
@@ -68,8 +87,13 @@ function engine(on: On, { agents = [], statError, cwd = ROOT }: Options = {}) {
   on('tool.call', () => ({ result: 'ran' }) as never)
 }
 
-async function enableQaMode($: Engine) {
+const confirm = ($: Engine, text = 'təsdiq', kind = 'composer', extra: Record<string, unknown> = {}) =>
+  $.prompt.submit({ text, wait: false, origin: { kind }, ...extra } as never)
+
+/** QA rejimini açır. Sessiyanın başlanğıcında diff qapısı bağlıdır: confirmed istifadəçinin təsdiqidir. */
+async function enableQaMode($: Engine, { confirmed = false } = {}) {
   await $.skill.prompt({ skill: 'qa-agent:meeting', text: 'x', source: 'plugin', pluginName: 'qa-agent' })
+  if (confirmed) await confirm($)
 }
 
 const write = ($: Engine, file_path: string, agentId?: string) =>
@@ -155,9 +179,27 @@ test('QA rejimində sirr faylları oxunmur; executor layihədən kənarı oxumur
 
   await enableQaMode($)
   expect(denied(await read('/repo/.env'))).toBe(true)
-  expect(denied(await read('/repo/tests/outlink'))).toBe(false) // /etc/passwd sirr siyahısında deyil
+  expect(denied(await read('/repo/tests/outlink'))).toBe(true) // symlink -> /etc/passwd: layihədən kənar
   expect(denied(await read('/repo/src/app.py'))).toBe(false)
-  expect(denied(await read('/other/readme.md'))).toBe(false) // əsas sessiya layihədən kənarı oxuya bilər
+  // review (0.4.0): əsas sessiya da QA rejimində layihədən kənarı oxumur, sessiyanın öz çıxışından başqa
+  expect(denied(await read('/other/readme.md'))).toBe(true)
+  expect(denied(await read('/tmp/claude/s1/scratchpad/../../s2/tasks/t9.output'))).toBe(true)
+  expect(denied(await read('/home/qa/.claude/projects/p/s1.jsonl'))).toBe(true) // transkriptin özü
+  expect(denied(await read(TOOL_OUTPUT))).toBe(false) // uzun Bash çıxışı
+  expect(denied(await read(TASK_OUTPUT))).toBe(false) // arxa plan tapşırığının çıxışı
+  for (const path of OTHER_SESSION_OUTPUTS) {
+    expect({ path, denied: denied(await read(path)) }).toEqual({ path, denied: true })
+  }
+  // executor sessiyanın çıxış qovluqlarını da oxumur
+  expect(denied(await read(TOOL_OUTPUT, 'ex1'))).toBe(true)
+  expect(String((await read('/other/readme.md')).deny)).toContain('kənar')
+})
+
+test('QA rejimində sessiyanın çıxış qovluqlarını müəyyən etmək olmursa, kənar oxunmur (fail-closed)', async ($, on) => {
+  engine(on, { sessionInfoError: 'session.info failed: unavailable' })
+  await enableQaMode($)
+  expect(denied(await $.tool.call({ tool: 'Read', file_path: TOOL_OUTPUT }))).toBe(true)
+  expect(denied(await $.tool.call({ tool: 'Read', file_path: '/repo/src/app.py' }))).toBe(false)
 })
 
 const QA_SHELL_ALLOWED = [
@@ -196,6 +238,9 @@ const QA_SHELL_ALLOWED = [
   'git --no-pager log --oneline -5',
   'git show HEAD --stat',
   'git diff HEAD~1 -- tests/test_login.py',
+  './mvnw.cmd test',
+  './gradlew.bat test',
+  'mvn.cmd test',
 ]
 
 const QA_SHELL_DENIED = [
@@ -267,6 +312,17 @@ const QA_SHELL_DENIED = [
   'git diff HEAD -- config/.env.production',
   'cd .. && mvn test',
   'cd /etc && mvn test',
+  // review (0.4.0): runner yalnız çılpaq adla və ya kökdəki wrapper ilə; yol ilə yazılan proqram istənilən kod ola bilər
+  './tests/mvn.cmd test',
+  'tests/pytest -q',
+  'src/test/resources/gauge run',
+  'cd tests && ../../outside/mvn test',
+  'bin/mvn test',
+  './tests/mvnw test',
+  'cd sub && ./mvnw test', // wrapper kökdə olmalıdır
+  './git status',
+  './node --version',
+  './python -m pytest',
 ]
 
 test('QA rejimində Bash yalnız icazəli siyahıdır; QA rejimindən kənarda toxunulmur', async ($, on) => {
@@ -278,7 +334,7 @@ test('QA rejimində Bash yalnız icazəli siyahıdır; QA rejimindən kənarda t
     expect({ command, denied: denied(await bash(command)) }).toEqual({ command, denied: false })
   }
 
-  await enableQaMode($)
+  await enableQaMode($, { confirmed: true })
   for (const command of QA_SHELL_ALLOWED) {
     expect({ command, denied: denied(await bash(command)) }).toEqual({ command, denied: false })
   }
@@ -318,16 +374,34 @@ test('Grep və Glob: executor layihədən kənarı axtarmır, QA rejimində sirr
   await enableQaMode($)
   expect(denied(await grep({ pattern: 'x', path: '/repo/.env' }))).toBe(true)
   expect(denied(await grep({ pattern: 'x', glob: '*.pem' }))).toBe(true)
-  expect(denied(await grep({ pattern: 'Login', path: '/other' }))).toBe(false) // əsas sessiya kənarı axtara bilər
   expect(denied(await glob({ pattern: '**/*.java' }))).toBe(false)
+  // review (0.4.0): əsas sessiya da layihədən kənarı axtarmır, sessiyanın öz çıxışından başqa
+  expect(denied(await grep({ pattern: 'Login', path: '/other' }))).toBe(true)
+  expect(denied(await glob({ pattern: '/other/**' }))).toBe(true)
+  expect(denied(await grep({ pattern: 'FAILED', path: TOOL_OUTPUT }))).toBe(false)
+  expect(denied(await grep({ pattern: 'FAILED', path: '/tmp/claude/s1/tasks' }))).toBe(false)
+})
+
+test('Glob pattern-i brace ilə də layihədən kənara çıxa bilməz (review 0.4.0)', async ($, on) => {
+  engine(on, { agents: [{ id: 'ex1', type: 'qa-agent:qa-executor' }] })
+  const glob = (pattern: string, agentId?: string) =>
+    $.tool.call({ tool: 'Glob', pattern, ...(agentId ? { agentId } : {}) } as never)
+  const grepGlob = (g: string, agentId?: string) =>
+    $.tool.call({ tool: 'Grep', pattern: 'x', glob: g, ...(agentId ? { agentId } : {}) } as never)
+  const escaping = ['{..,x}/**', 'tests/{..,a}/../**', '{/etc,x}/**', '{x,~/.ssh}/*', '{x,C:/Users}/**', 'a/{b,..}/*']
+  for (const pattern of escaping) {
+    expect({ pattern, denied: denied(await glob(pattern, 'ex1')) }).toEqual({ pattern, denied: true })
+    expect({ pattern, denied: denied(await grepGlob(pattern, 'ex1')) }).toEqual({ pattern, denied: true })
+  }
+  for (const pattern of ['**/*.{java,spec}', 'src/{main,test}/**/*.java', '**/*Test.java']) {
+    expect({ pattern, denied: denied(await glob(pattern, 'ex1')) }).toEqual({ pattern, denied: false })
+  }
 })
 
 test('diff təsdiqi məcburidir: agent yazandan sonra testlər istifadəçinin "təsdiq"-inə qədər bloklanır (review 0.3.0)', async ($, on) => {
   engine(on)
   const bash = (command: string) => $.tool.call({ tool: 'Bash', command })
-  await enableQaMode($)
-
-  // hələ heç nə yazılmayıb: run skill-i testləri işə sala bilir
+  await enableQaMode($, { confirmed: true })
   expect(denied(await bash('mvn test'))).toBe(false)
 
   expect(denied(await write($, '/repo/tests/test_new.py'))).toBe(false)
@@ -339,8 +413,7 @@ test('diff təsdiqi məcburidir: agent yazandan sonra testlər istifadəçinin "
   expect(denied(await bash('mvn -v'))).toBe(false)
 
   // model və ya başqa mənbə təsdiq verə bilməz
-  const submit = (text: string, kind: string, extra: Record<string, unknown> = {}) =>
-    $.prompt.submit({ text, wait: false, origin: { kind }, ...extra } as never)
+  const submit = (text: string, kind: string, extra: Record<string, unknown> = {}) => confirm($, text, kind, extra)
   await submit('təsdiq', 'composer', { isMeta: true }) // istifadəçinin görmədiyi prompt
   expect(denied(await bash('mvn test'))).toBe(true)
   for (const kind of ['peer-send-message', 'peer', 'channel', 'task-notification', 'scheduled-trigger',
@@ -364,6 +437,24 @@ test('diff təsdiqi məcburidir: agent yazandan sonra testlər istifadəçinin "
   // yeni yazı yenidən təsdiq tələb edir
   expect(denied(await write($, '/repo/tests/test_new.py'))).toBe(false)
   expect(denied(await bash('gauge run specs'))).toBe(true)
+})
+
+test('diff qapısı sessiyanın başlanğıcında bağlıdır: əvvəlki sessiyada təsdiqlənməmiş kod işə düşmür (review 0.4.0)', async ($, on) => {
+  engine(on)
+  const bash = (command: string) => $.tool.call({ tool: 'Bash', command })
+  await enableQaMode($)
+  // repo-da əvvəlki sessiyadan qalan, təsdiqlənməmiş test faylları ola bilər
+  expect(denied(await bash('mvn test'))).toBe(true)
+  expect(String((await bash('mvn test')).deny)).toContain('git status')
+  expect(denied(await bash('git status --porcelain'))).toBe(false)
+  expect(denied(await bash('git diff'))).toBe(false)
+  await confirm($, 'təsdiq', 'peer-send-message')
+  expect(denied(await bash('mvn test'))).toBe(true)
+  await confirm($)
+  expect(denied(await bash('mvn test'))).toBe(false)
+  // skill-in təkrar çağırılması təsdiqi sıfırlamır: qapı yalnız yeni yazıdan sonra bağlanır
+  await enableQaMode($)
+  expect(denied(await bash('gauge run specs'))).toBe(false)
 })
 
 test('layihə kökü git köküdür: Claude alt qovluqda açılsa da siyasət eyni işləyir (review 0.3.0)', async ($, on) => {

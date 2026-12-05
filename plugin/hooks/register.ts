@@ -116,39 +116,71 @@ async function shellDenial($: $, command: string, agentId: string | undefined): 
       'işlətməli və ya yeni sessiya açmalıdır'
   }
   if (runsTests(command) && (await $.state.get(REVIEW_PENDING)).value === true) {
-    return 'agentin yazdığı dəyişikliklər hələ təsdiqlənməyib. Testlər bu kodu icra edir: əvvəl ' +
-      `"git diff" ilə dəyişiklikləri göstər və istifadəçidən yalnız "${CONFIRM_WORD}" sözünü yazmasını istə`
+    return 'repo-dakı test kodu bu sessiyada hələ təsdiqlənməyib (agentin yazdıqları və ya əvvəlki ' +
+      'sessiyalardan qalan commit olunmamış dəyişikliklər). Testlər bu kodu icra edir: əvvəl "git status" və ' +
+      `"git diff" ilə dəyişiklikləri göstər və istifadəçidən ayrıca mesajda yalnız "${CONFIRM_WORD}" yazmasını istə`
   }
   return undefined
 }
 
-/** QA rejimində oxumağa icazə yoxdursa səbəbi: sirr faylları; executor üçün layihədən kənar. */
+/**
+ * Claude Code-un bu sessiya üçün yazdığı çıxış qovluqları: uzun alət çıxışı (`<transkript>/tool-results`,
+ * Bash nəticəsindəki persistedOutputPath) və arxa plan tapşırıqları (`<scratchpad-ın yanında>/tasks`).
+ * Model onları Read ilə oxuyur, məsələn uzun `mvn test` çıxışını. Transkriptin özü və başqa sessiyalar daxil deyil.
+ */
+async function sessionOutputDirs($: $): Promise<string[]> {
+  const { transcriptPath, scratchpadDir } = await $.session.info()
+  const dirs: string[] = []
+  const transcript = normalize(transcriptPath)
+  if (/\.jsonl$/i.test(transcript)) dirs.push(`${transcript.replace(/\.jsonl$/i, '')}/tool-results`)
+  const scratchpad = scratchpadDir === undefined ? '' : normalize(scratchpadDir)
+  if (scratchpad.includes('/')) dirs.push(`${scratchpad.slice(0, scratchpad.lastIndexOf('/'))}/tasks`)
+  const real = await Promise.all(dirs.map(dir => placed($, dir)))
+  return real.filter((dir): dir is string => dir !== undefined)
+}
+
+const isInside = (real: string, dir: string) => real === dir || relativeInside(real, dir) !== undefined
+
+/**
+ * QA rejimində oxumaq və axtarmaq olan yer: layihənin içi. Əsas sessiya üçün həm də sessiyanın öz
+ * çıxış qovluqları; executor-un Bash-i yoxdur, ona görə ona bu istisna lazım deyil.
+ */
+async function inReadableArea($: $, real: string, agentId: string | undefined): Promise<boolean> {
+  const root = await projectRoot($)
+  if (root !== undefined && isInside(real, root)) return true
+  if (await isExecutor($, agentId)) return false
+  return (await sessionOutputDirs($)).some(dir => isInside(real, dir))
+}
+
+const OUTSIDE = 'QA rejimində layihə qovluğundan kənar oxunmur və axtarılmır'
+
+/** QA rejimində oxumağa icazə yoxdursa səbəbi: sirr faylları və layihədən kənar yollar. */
 async function readDenial($: $, target: string, agentId: string | undefined): Promise<string | undefined> {
   if (!(await inQaScope($, agentId))) return undefined
   const real = await placed($, target)
   if (real === undefined) return `${target}: yolu müəyyən etmək olmur`
   if (isSecret(normalize(target)) || isSecret(real)) return `${target}: sirr faylıdır`
-  if (await isExecutor($, agentId)) {
-    const root = await projectRoot($)
-    if (root === undefined || relativeInside(real, root) === undefined) {
-      return `${target}: executor layihə qovluğundan kənarı oxuya bilməz`
-    }
-  }
+  if (!(await inReadableArea($, real, agentId))) return `${target}: ${OUTSIDE}`
   return undefined
 }
 
-/** Glob pattern-i layihədən kənara çıxa bilərmi: mütləq yol, sürücü, `~` və ya `..` hissəsi. */
+/**
+ * Glob pattern-i layihədən kənara çıxa bilərmi: mütləq yol, sürücü, `~` və ya `..` hissəsi.
+ * Brace-lər (`{..,x}`, `{/etc,x}`) açılmış kimi yoxlanılır: hər alternativ ayrıca.
+ */
 function escapesRoot(pattern: string): boolean {
   const p = normalize(pattern)
-  return p.startsWith('/') || p.startsWith('~') || /^[A-Za-z]:/.test(p) || p.split('/').includes('..')
+  const starts = p.split(/[{,]/)
+  const segments = p.split(/[/{},]/)
+  return starts.some(s => s.startsWith('/') || s.startsWith('~') || /^[A-Za-z]:/.test(s)) || segments.includes('..')
 }
 
 type SearchInput = { tool: 'Grep' | 'Glob'; path?: string; pattern: string; glob?: string }
 
 /**
- * Grep və Glob: Read-dəki qaydaların axtarış üçün qarşılığı.
- * - QA rejimində: sirr faylının özündə axtarmaq və Grep-in `glob`-u ilə sirr fayllarını seçmək olmaz;
- * - executor: axtarış qovluğu və pattern-lər layihədən kənara çıxa bilməz.
+ * Grep və Glob: Read-dəki qaydaların axtarış üçün qarşılığı (QA rejimində):
+ * - sirr faylının özündə axtarmaq və Grep-in `glob`-u ilə sirr fayllarını seçmək olmaz;
+ * - axtarış qovluğu və pattern-lər layihədən kənara çıxa bilməz (əsas sessiyanın çıxış qovluqları istisnadır).
  */
 async function searchDenial($: $, input: SearchInput, agentId: string | undefined): Promise<string | undefined> {
   if (!(await inQaScope($, agentId))) return undefined
@@ -161,12 +193,8 @@ async function searchDenial($: $, input: SearchInput, agentId: string | undefine
   if (input.tool === 'Grep' && input.glob !== undefined && isSecret(input.glob)) {
     return `${input.glob}: sirr fayllarında axtarmaq olmaz`
   }
-  if (await isExecutor($, agentId)) {
-    const root = await projectRoot($)
-    const inside = root !== undefined && (real === root || relativeInside(real, root) !== undefined)
-    const patterns = input.tool === 'Glob' ? [input.pattern] : input.glob !== undefined ? [input.glob] : []
-    if (!inside || patterns.some(escapesRoot)) return `${base}: executor layihə qovluğundan kənarı axtara bilməz`
-  }
+  const patterns = input.tool === 'Glob' ? [input.pattern] : input.glob !== undefined ? [input.glob] : []
+  if (patterns.some(escapesRoot) || !(await inReadableArea($, real, agentId))) return `${base}: ${OUTSIDE}`
   return undefined
 }
 
@@ -216,13 +244,17 @@ export const register: Register = on => {
     return { result: detection, content: [{ type: 'text', text: JSON.stringify(detection, null, 2) }] }
   })
 
-  // QA rejimi: plugin-in skill-i bu sessiyada işə salınanda açılır, sessiya ərzində bağlanmır
+  // QA rejimi: plugin-in skill-i bu sessiyada işə salınanda açılır, sessiya ərzində bağlanmır.
+  // Açılanda diff qapısı bağlı başlayır: repo-da əvvəlki sessiyadan qalan, təsdiqlənməmiş test kodu
+  // ola bilər (agent yazıb, istifadəçi "təsdiq" yazmadan sessiyanı bağlayıb). Skill-in təkrar
+  // çağırılması verilmiş təsdiqi sıfırlamır.
   on('skill.prompt', async ($, e, next) => {
     const isOurs = (e.source === 'plugin' && e.pluginName === $.plugin.name) ||
       e.skill.startsWith(`${$.plugin.name}:`)
-    if (isOurs) {
+    if (isOurs && (await $.state.get(QA_MODE)).value !== true) {
+      await $.state.set(REVIEW_PENDING, true) // QA_MODE-dan əvvəl: ikincisi alınmasa, qapı yenə bağlıdır
       await $.state.set(QA_MODE, true)
-      $.ui.status('QA rejimi: fayl yazma test qovluqları ilə məhdudlaşdırılıb')
+      $.ui.status('QA rejimi: fayl yazma test qovluqları ilə məhdudlaşdırılıb, testlər təsdiqdən sonra')
     }
     return next(e)
   })

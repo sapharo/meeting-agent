@@ -68,9 +68,10 @@ Claude Code hər əmr üçün sizdən icazə soruşur. Test yazmazdan əvvəl pl
 `qa-agent` skill-ini işə saldığınız sessiyada plugin bu qaydaları **kodla** tətbiq edir. Bunlar prompt təlimatı deyil, model onları keçə bilməz:
 - fayl yazmaq yalnız test yollarında mümkündür: `tests/`, `test/` (məs. `src/test/java`), `specs/`, `*.spec`, `*_test.*`...;
 - `pom.xml`, `manifest.json`, `.env`, `.github/` və bənzər fayllar, eləcə də layihədən kənar yollar bloklanır;
-- sirr faylları (`.env*`, `*.pem`, `id_rsa`, `~/.m2/settings.xml`...) oxunmur və axtarılmır;
-- Bash yalnız test runner-ləri (`mvn`, `gauge`, `gradle`, `pytest`, `npm test`) və yalnız-oxuyan git əmrləri üçündür. Runner-lərin arqumentləri də yoxlanılır, məsələn `mvn exec:exec` və ya `-f başqa/pom.xml` olmaz;
-- **agent test yazandan sonra testlər siz `təsdiq` yazana qədər işə düşmür.** Agent diff-i göstərir. Ona baxın, sonra ayrıca mesajda yalnız `təsdiq` yazın. Seçim düyməsi ilə verilən cavab təsdiq sayılmır.
+- sirr faylları (`.env*`, `*.pem`, `id_rsa`, `~/.m2/settings.xml`, Gauge-un `env/**/*.properties`...) oxunmur və axtarılmır;
+- layihədən kənar fayllar oxunmur və axtarılmır (Claude Code-un uzun test çıxışını yazdığı sessiya faylları istisnadır);
+- Bash yalnız test runner-ləri (`mvn`, `gauge`, `gradle`, `pytest`, `npm test`) və yalnız-oxuyan git əmrləri üçündür. Runner adı ilə (`mvn`) və ya kökdəki `./mvnw` ilə işə salınır, arqumentləri də yoxlanılır: məsələn `tests/mvn.cmd`, `mvn exec:exec` və ya `-f başqa/pom.xml` olmaz;
+- **testlər siz `təsdiq` yazana qədər işə düşmür:** sessiyada ilk dəfə və agent hər dəfə test yazandan sonra. Agent `git status` və diff-i göstərir. Ona baxın, sonra ayrıca mesajda yalnız `təsdiq` yazın. Seçim düyməsi ilə verilən cavab təsdiq sayılmır.
 
 Bu rejim sessiya bitənə qədər qalır. Başqa iş üçün yeni Claude Code sessiyası açın.
 
