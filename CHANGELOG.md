@@ -5,7 +5,18 @@ Format: hər buraxılış üçün nə dəyişdi, xüsusilə **davranış dəyiş
 Ətraflı iş hesabatları (niyə, necə yoxlanıldı, açıq qalanlar): [docs/changes/](docs/changes/).
 - 0.2.0 və 0.3.0: [2026-12-04-qa-agent-0.2-0.3.md](docs/changes/2026-12-04-qa-agent-0.2-0.3.md)
 - 0.4.0: [2026-12-04-qa-agent-0.4.md](docs/changes/2026-12-04-qa-agent-0.4.md)
-- 0.5.0 və 0.5.1: [2026-12-05-qa-agent-0.5.md](docs/changes/2026-12-05-qa-agent-0.5.md)
+- 0.5.0, 0.5.1 və 0.5.2: [2026-12-05-qa-agent-0.5.md](docs/changes/2026-12-05-qa-agent-0.5.md)
+
+## 0.5.2 (2026-12-05)
+
+0.5.1-in review-u: git tarixçəsinin bağlanması natamam idi.
+
+**Təhlükəsizlik**
+- **`git show` QA rejimində icazəli deyil.** `git show <blob-sha>` faylın məzmununu çap edir, `--stat` və `-s` bunu dəyişmir. Blob SHA-sı `git ls-files -s` (cari fayllar, sirlər daxil) və ya `git rev-parse HEAD~5:yol` (köhnə versiya) ilə alınırdı. Beləliklə həm sirr, həm də sonradan silinmiş parol oxunurdu. Commit xülasəsi üçün `git log --stat -1 <rev>`: log blob üçün heç nə çap etmir.
+- **Əlavə qat:** `git ls-files` yalnız fayl adlarını verir (`-s`, `--stage`, `--format`, `--debug` olmaz); `git rev-parse`-da `rev:yol` olmaz.
+
+**Davranış dəyişiklikləri**
+- `git show ... --stat` əvəzinə `git log --stat -1 <rev>` işlədin.
 
 ## 0.5.1 (2026-12-05)
 

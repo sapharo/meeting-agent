@@ -212,7 +212,9 @@ function gaugeReason(args: string[]): string | undefined {
 
 // ---------- git (yalnız oxumaq) ----------
 
-const READ_ONLY_GIT = new Set(['status', 'diff', 'log', 'show', 'ls-files', 'rev-parse', 'blame', 'branch'])
+// `show` yoxdur: `git show <blob-sha>` faylın məzmununu (köhnə versiyasını da) çap edir və --stat/-s
+// bunu dəyişmir. Commit xülasəsi üçün `git log --stat -1 <rev>` kifayətdir: log blob üçün heç nə çap etmir.
+const READ_ONLY_GIT = new Set(['status', 'diff', 'log', 'ls-files', 'rev-parse', 'blame', 'branch'])
 const GIT_GLOBAL_OK = new Set(['--no-pager', '-P', '--no-optional-locks'])
 const GIT_FORBIDDEN_ARG = /^(--output|-o|--no-index|--exec|--upload-pack|--receive-pack)(=|$)/
 const GIT_BRANCH_OK = /^(-a|--all|-r|--remotes|-v|-vv|--verbose|--show-current|--list|-l|--contains|--merged|--no-merged|--sort=.*|--format=.*|--color.*|--no-color)$/
@@ -229,7 +231,8 @@ function gitPaths(arg: string): string[] {
 // test faylında. Diff təsdiqi üçün yalnız cari dəyişikliklər lazımdır (git status, git diff).
 // Ona görə log/show/diff/blame üçün parametrlərin icazəli siyahısı var:
 // - log: commit siyahısı və xülasə (-p, -u, -L, --word-diff, -G/-S yoxdur);
-// - show: yalnız xülasə parametri ilə (--stat, --name-only...), `rev:yol` olmaz;
+// - ls-files: yalnız fayl adları (-s/--stage/--format blob SHA-sını verir);
+// - rev-parse: `rev:yol` olmaz (köhnə faylın blob SHA-sı);
 // - diff: işçi qovluq, --cached və ya HEAD ilə; köhnə commit olmaz;
 // - blame: yalnız cari fayl, revizyasız.
 const SUMMARY_FLAGS = /^(--stat|--shortstat|--numstat|--name-only|--name-status|--summary|-s|--no-patch)$/
@@ -237,6 +240,7 @@ const DISPLAY_FLAGS = /^(--oneline|--format=.*|--pretty=.*|--abbrev-commit|--no-
 const LOG_FLAGS = /^(-n|-\d+|--max-count=\d+|--graph|--all|--no-merges|--merges|--reverse|--follow|--since=.*|--until=.*|--after=.*|--before=.*|--author=.*|--grep=.*)$/
 const DIFF_FLAGS = /^(--cached|--staged|-w|--ignore-all-space|-b|--ignore-space-change|--diff-filter=.*|-U\d+|--unified=\d+|--minimal|--patience|--histogram|--no-ext-diff)$/
 const BLAME_FLAGS = /^(-L\d+,\d+|-w|-s|-e|--date=.*)$/
+const LS_FILES_FLAGS = /^(-c|--cached|-m|--modified|-o|--others|-d|--deleted|--exclude-standard|--directory|--full-name)$/
 
 const HISTORY = 'tarixçənin məzmunu göstərilmir; cari dəyişikliklər üçün git diff, tarixçə üçün --stat/--oneline'
 
@@ -255,11 +259,13 @@ function historyReason(sub: string, args: string[]): string | undefined {
       const bad = unknown([SUMMARY_FLAGS, DISPLAY_FLAGS, LOG_FLAGS])
       return bad === undefined ? undefined : `git log ${bad}: ${HISTORY}`
     }
-    case 'show': {
-      const bad = unknown([SUMMARY_FLAGS, DISPLAY_FLAGS])
-      if (bad !== undefined) return `git show ${bad}: ${HISTORY}`
-      if (revisions.some(r => r.includes(':'))) return `git show ${revisions.join(' ')}: ${HISTORY}`
-      return options.some(o => SUMMARY_FLAGS.test(o)) ? undefined : `git show: ${HISTORY}`
+    case 'ls-files': {
+      const bad = unknown([LS_FILES_FLAGS])
+      return bad === undefined ? undefined : `git ls-files ${bad}: yalnız fayl adları (blob SHA-sı olmadan)`
+    }
+    case 'rev-parse': {
+      const withPath = args.find(a => a.includes(':'))
+      return withPath === undefined ? undefined : `git rev-parse ${withPath}: ${HISTORY}`
     }
     case 'diff': {
       const bad = unknown([SUMMARY_FLAGS, DISPLAY_FLAGS, DIFF_FLAGS])
