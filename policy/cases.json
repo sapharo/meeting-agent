@@ -15,7 +15,7 @@
     ["tests/conftest.py", "ok"],
     ["src/app.py", "not_allowed"],
     ["README.md", "not_allowed"],
-    ["env/default/default.properties", "not_allowed"],
+    ["env/default/default.properties", "forbidden"],
     ["src/main/java/App.java", "not_allowed"],
     ["package.json", "forbidden"],
     ["tests/e2e/package.json", "forbidden"],
@@ -51,7 +51,13 @@
     ["tests/pytest", "forbidden"],
     ["tests/bin/git", "forbidden"],
     ["tests/gauge/login.spec", "ok"],
-    ["src/test/java/MvnHelperTest.java", "ok"]
+    ["src/test/java/MvnHelperTest.java", "ok"],
+    ["tests/env/qa/user.properties", "forbidden"],
+    ["src/test/resources/env/default/default.properties", "forbidden"],
+    ["tests/certs/client.pem", "forbidden"],
+    ["src/test/resources/truststore.jks", "forbidden"],
+    ["tests/.ssh/id_rsa", "forbidden"],
+    ["tests/resources/app.properties", "ok"]
   ],
   "read": [
     [".env", "secret"],

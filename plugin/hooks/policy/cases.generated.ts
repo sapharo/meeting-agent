@@ -62,7 +62,7 @@ export const WRITE_CASES: readonly Case[] = [
   ],
   [
     "env/default/default.properties",
-    "not_allowed"
+    "forbidden"
   ],
   [
     "src/main/java/App.java",
@@ -206,6 +206,30 @@ export const WRITE_CASES: readonly Case[] = [
   ],
   [
     "src/test/java/MvnHelperTest.java",
+    "ok"
+  ],
+  [
+    "tests/env/qa/user.properties",
+    "forbidden"
+  ],
+  [
+    "src/test/resources/env/default/default.properties",
+    "forbidden"
+  ],
+  [
+    "tests/certs/client.pem",
+    "forbidden"
+  ],
+  [
+    "src/test/resources/truststore.jks",
+    "forbidden"
+  ],
+  [
+    "tests/.ssh/id_rsa",
+    "forbidden"
+  ],
+  [
+    "tests/resources/app.properties",
     "ok"
   ]
 ]

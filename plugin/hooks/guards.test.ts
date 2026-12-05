@@ -86,7 +86,8 @@ function engine(on: On, { agents = [], statError, cwd = ROOT, sessionInfoError, 
     const realPath = resolve(e.path)
     if (realPath === undefined) return { deny: `fs.stat ${e.path} failed: ENOENT` } as never
     const isLink = LINKS.has(e.path.replace(/\\/g, '/').replace(/^[A-Za-z]:/, ''))
-    return { value: { kind: 'file', size: 0, mtimeMs: 0, isLink, realPath } } as never
+    const isDir = realPath === '/' || [...EXISTING].some(p => p.startsWith(`${realPath}/`))
+    return { value: { kind: isDir ? 'dir' : 'file', size: 0, mtimeMs: 0, isLink, realPath } } as never
   })
   on('skill.prompt', (_$, e) => ({ text: e.text }))
   on('prompt.submit', (_$, e) => ({ text: e.text }) as never)
@@ -287,7 +288,22 @@ const QA_SHELL_ALLOWED = [
   'gauge run specs/login.spec:12',
   'git --no-pager log --oneline -5',
   'git show HEAD --stat',
-  'git diff HEAD~1 -- tests/test_login.py',
+  // review (0.5.0): diff təsdiqi üçün cari dəyişikliklər; tarixçədən yalnız xülasə
+  'git diff',
+  'git diff --cached',
+  'git diff --staged --stat',
+  'git diff HEAD',
+  'git diff HEAD -- tests/test_login.py',
+  'git diff --stat',
+  'git diff --name-only',
+  'git log --stat -3',
+  'git log -n 5 --format=%h',
+  'git log --oneline -- tests/test_login.py',
+  'git log --oneline main',
+  'git show --stat HEAD~2',
+  'git show --name-only abc123',
+  'git blame tests/test_login.py',
+  'git blame -L10,20 tests/test_login.py',
   './mvnw.cmd test',
   './gradlew.bat test',
   'mvn.cmd test',
@@ -362,6 +378,25 @@ const QA_SHELL_DENIED = [
   'git diff HEAD -- config/.env.production',
   'cd .. && mvn test',
   'cd /etc && mvn test',
+  // review (0.5.0): tarixçənin məzmunu (köhnə commit-də silinmiş parol qala bilər)
+  'git log -p',
+  'git log -p -- tests/LoginTest.java',
+  'git log --patch',
+  'git log -u',
+  'git log -L1,5:tests/x.py',
+  'git log --word-diff',
+  'git log -G password',
+  'git show HEAD',
+  'git show abc123',
+  'git show HEAD~3:tests/LoginTest.java',
+  'git show HEAD:tests/x.py',
+  'git diff HEAD~1',
+  'git diff HEAD~1 -- tests/test_login.py',
+  'git diff abc123..def456',
+  'git diff main',
+  'git diff --ext-diff',
+  'git blame HEAD~5 -- tests/x.py',
+  'git blame abc123 tests/x.py',
   // review (0.4.0): runner yalnız çılpaq adla və ya kökdəki wrapper ilə; yol ilə yazılan proqram istənilən kod ola bilər
   './tests/mvn.cmd test',
   'tests/pytest -q',
@@ -430,6 +465,57 @@ test('Grep və Glob: executor layihədən kənarı axtarmır, QA rejimində sirr
   expect(denied(await glob({ pattern: '/other/**' }))).toBe(true)
   expect(denied(await grep({ pattern: 'FAILED', path: TOOL_OUTPUT }))).toBe(false)
   expect(denied(await grep({ pattern: 'FAILED', path: '/tmp/claude/s1/tasks' }))).toBe(false)
+})
+
+test('QA rejimində qovluq üzrə Grep sətirləri yalnız kod/test fayl tiplərində göstərir (review 0.5.0: Gauge parolları)', async ($, on) => {
+  engine(on, { agents: [{ id: 'ex1', type: 'qa-agent:qa-executor' }] })
+  type GrepInput = { path?: string; glob?: string; type?: string; output_mode?: string }
+  const grep = (input: GrepInput, agentId?: string) =>
+    $.tool.call({ tool: 'Grep', pattern: 'password', ...input, ...(agentId ? { agentId } : {}) } as never)
+  const leaking: GrepInput[] = [
+    { output_mode: 'content' }, // cari qovluq: env/default/*.properties sətirləri görünərdi
+    { output_mode: 'count' },
+    { path: '/repo', output_mode: 'content' },
+    { path: '/repo/src', output_mode: 'content' },
+    { output_mode: 'content', glob: '*.properties' },
+    { output_mode: 'content', glob: '**/*' },
+    { output_mode: 'content', glob: '*.{java,properties}' },
+    { output_mode: 'content', glob: '*.java *.properties' },
+    { output_mode: 'content', glob: '*.java,*.properties' },
+    { output_mode: 'content', glob: '*.properties *.java' }, // icazəli uzantı sonda: hər hissə ayrıca yoxlanmalıdır
+    { output_mode: 'content', glob: '*.properties,*.java' },
+    { output_mode: 'content', glob: '!*.java' },
+    { output_mode: 'content', glob: 'env/**' },
+    { output_mode: 'content', type: 'groovy' }, // build.gradle-ı da əhatə edir
+    { output_mode: 'content', type: 'java', glob: '*.properties' },
+    { output_mode: 'content', type: 'java,properties' },
+  ]
+  const safe: GrepInput[] = [
+    {}, // files_with_matches: yalnız fayl adları
+    { output_mode: 'files_with_matches', path: '/repo' },
+    { output_mode: 'content', type: 'java' },
+    { output_mode: 'content', type: 'py' },
+    { output_mode: 'count', glob: '*.spec' },
+    { output_mode: 'content', glob: '*.java' },
+    { output_mode: 'content', glob: 'src/test/**/*.{java,spec}' },
+    { output_mode: 'content', glob: '*Test.java' },
+    { output_mode: 'content', path: '/repo/src/app.py' }, // konkret, sirr olmayan fayl
+    { output_mode: 'content', path: '/repo/tests', glob: '*.py' },
+  ]
+
+  // QA rejimi yoxdur: toxunulmur
+  expect(denied(await grep({ output_mode: 'content' }))).toBe(false)
+  for (const input of leaking) {
+    expect({ input, denied: denied(await grep(input, 'ex1')) }).toEqual({ input, denied: true })
+  }
+  await enableQaMode($)
+  for (const input of leaking) {
+    expect({ input, denied: denied(await grep(input)) }).toEqual({ input, denied: true })
+  }
+  for (const input of safe) {
+    expect({ input, denied: denied(await grep(input)) }).toEqual({ input, denied: false })
+  }
+  expect(String((await grep({ output_mode: 'content' })).deny)).toContain('files_with_matches')
 })
 
 test('Glob pattern-i brace ilə də layihədən kənara çıxa bilməz (review 0.4.0)', async ($, on) => {

@@ -23,7 +23,7 @@ Transkript faylı: `$ARGUMENTS`. Boşdursa, istifadəçidən faylın yolunu soru
 
 ## 1. Tapşırıqları çıxar
 
-Faylı Read ilə oxu. Yalnız **aydın** verilmiş QA tapşırıqlarını götür. Müzakirə, ehtimal ("bəlkə edərik"), sual və zarafat daxil deyil. Eyni tapşırıq iki dəfə deyilibsə, bir dəfə yaz.
+Faylı Read ilə oxu. Transkript layihə qovluğunda olmalıdır: QA rejimində plugin layihədən kənar faylları oxumağa icazə vermir. Kənardadırsa, istifadəçidən onu layihəyə köçürməsini istə. Yalnız **aydın** verilmiş QA tapşırıqlarını götür. Müzakirə, ehtimal ("bəlkə edərik"), sual və zarafat daxil deyil. Eyni tapşırıq iki dəfə deyilibsə, bir dəfə yaz.
 
 Hər tapşırıq üçün:
 - mətn (yalnız işin özü, icraçının adı olmadan);

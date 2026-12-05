@@ -23,10 +23,7 @@ CASES = json.loads((ROOT / "policy" / "cases.json").read_text(encoding="utf-8"))
 
 
 def classify_write(path: str) -> str:
-    """Hook-dakı checkWrite ilə eyni sıra: əvvəl qadağan, sonra icazəli siyahı."""
-    if ma.path_matches(path, ma.FORBIDDEN_PATHS):
-        return "forbidden"
-    return "ok" if ma.path_matches(path, ma.DEFAULT_CONFIG["allowed_paths"]) else "not_allowed"
+    return ma.write_verdict(path, ma.DEFAULT_CONFIG["allowed_paths"])
 
 
 def classify_read(path: str) -> str:
@@ -75,12 +72,20 @@ class TestPolicySource(unittest.TestCase):
                     self.assertIsNone(re.match(r"^[A-Za-z]:", p))
 
     def test_secrets_never_writable(self):
-        # sirr kimi oxunması qadağan olan hər fayl yazmaq üçün də qadağan olmalıdır
-        samples = ["tests/.env", "tests/.env.local", "tests/.npmrc"]
-        for path in samples:
-            with self.subTest(path=path):
-                self.assertTrue(ma.path_matches(path, POLICY["secret_read_paths"]))
-                self.assertEqual(classify_write(path), "forbidden")
+        # sirr kimi oxunması qadağan olan hər fayl yazmaq üçün də qadağan olmalıdır,
+        # icazəli test qovluğunun içində olsa belə (review 0.5.0: tests/env/qa/user.properties)
+        secrets = [path for path, verdict in CASES["read"] if verdict == "secret"]
+        self.assertTrue(secrets)
+        for path in secrets:
+            for candidate in (path, f"tests/{path}"):
+                with self.subTest(path=candidate):
+                    self.assertEqual(classify_write(candidate), "forbidden")
+
+    def test_executor_cannot_write_secret_in_test_dir(self):
+        problems = ma.path_violations([("??", "tests/env/qa/user.properties")],
+                                      ma.DEFAULT_CONFIG["allowed_paths"])
+        self.assertEqual(len(problems), 1)
+        self.assertIn("sirr", problems[0])
 
 
 if __name__ == "__main__":

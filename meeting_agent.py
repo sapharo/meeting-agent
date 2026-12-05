@@ -101,6 +101,8 @@ DEFAULT_CONFIG = {
 # git/CI ayarları, agent və IDE ayarları (avtomatik icra olunan kod və ya promptlar), sirlər,
 # paket manifestləri və build/test runner konfiqurasiyaları (setup zamanı kod icra edir)
 FORBIDDEN_PATHS = tuple(POLICY["forbidden_paths"])
+# Sirr faylları: hook-lar onları oxumağa icazə vermir; burada isə yazmaq qadağandır
+SECRET_PATHS = tuple(POLICY["secret_read_paths"])
 
 # İcazəlidir, amma diff-də ayrıca xəbərdarlıqla göstərilir
 REVIEW_FLAGS: dict[str, str] = dict(POLICY["review_flags"])
@@ -528,6 +530,14 @@ def path_matches(path: str, patterns: Iterable[str]) -> bool:
     return any(glob_regex(p).fullmatch(path) for p in patterns)
 
 
+def write_verdict(path: str, allowed: Iterable[str]) -> str:
+    """Hook-dakı checkWrite ilə eyni: "forbidden" | "ok" | "not_allowed".
+    Sirr faylları icazəli test qovluğunda olsa da yazılmır."""
+    if path_matches(path, FORBIDDEN_PATHS) or path_matches(path, SECRET_PATHS):
+        return "forbidden"
+    return "ok" if path_matches(path, allowed) else "not_allowed"
+
+
 def path_violations(changes: list[tuple[str, str]], allowed: list[str],
                     symlinks: frozenset[str] = frozenset()) -> list[str]:
     """Executor-un icazəsiz dəyişikliklərini qaytarır (boş siyahı = hər şey qaydasındadır).
@@ -542,9 +552,10 @@ def path_violations(changes: list[tuple[str, str]], allowed: list[str],
         elif path in symlinks:
             # worktree-də adi fayl kimi açılıb; mətnini dəyişmək symlink-in hədəfini dəyişir
             problems.append(f"{path}: symlink dəyişdirilib")
-        elif path_matches(path, FORBIDDEN_PATHS):
-            problems.append(f"{path}: qadağan olunmuş yol")
-        elif not path_matches(path, allowed):
+        elif (verdict := write_verdict(path, allowed)) == "forbidden":
+            secret = " (sirr faylı)" if path_matches(path, SECRET_PATHS) else ""
+            problems.append(f"{path}: qadağan olunmuş yol{secret}")
+        elif verdict == "not_allowed":
             problems.append(f"{path}: allowed_paths-a uyğun deyil")
     return problems
 

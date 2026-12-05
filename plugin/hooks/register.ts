@@ -5,6 +5,7 @@ import { commandReason } from './policy/commands'
 import { qaModeCommandReason, runsTests } from './policy/qa-shell'
 import { ALLOWED_PATHS_DEFAULT } from './policy/generated'
 import { checkWrite, isPlaceableSpelling, isSecret, normalize, relativeInside } from './policy/paths'
+import { lineSearchReason, type LineSearch } from './policy/search'
 
 // Hook-lar Claude Code-un BÜTÜN sessiyalarında işləyir (plugin qlobaldır):
 // - təhlükəli əmrlər hər yerdə bloklanır;
@@ -195,12 +196,15 @@ function escapesRoot(pattern: string): boolean {
   return starts.some(s => s.startsWith('/') || s.startsWith('~') || /^[A-Za-z]:/.test(s)) || segments.includes('..')
 }
 
-type SearchInput = { tool: 'Grep' | 'Glob'; path?: string; pattern: string; glob?: string }
+type SearchInput =
+  | { tool: 'Glob'; path?: string; pattern: string }
+  | ({ tool: 'Grep'; path?: string; pattern: string } & LineSearch)
 
 /**
  * Grep və Glob: Read-dəki qaydaların axtarış üçün qarşılığı (QA rejimində):
  * - sirr faylının özündə axtarmaq və Grep-in `glob`-u ilə sirr fayllarını seçmək olmaz;
- * - axtarış qovluğu və pattern-lər layihədən kənara çıxa bilməz (əsas sessiyanın çıxış qovluqları istisnadır).
+ * - axtarış qovluğu və pattern-lər layihədən kənara çıxa bilməz (əsas sessiyanın çıxış qovluqları istisnadır);
+ * - qovluq üzrə Grep sətirləri yalnız kod/test fayl tiplərində göstərir (bax: policy/search.ts).
  */
 async function searchDenial($: $, input: SearchInput, agentId: string | undefined): Promise<string | undefined> {
   if (!(await inQaScope($, agentId))) return undefined
@@ -215,6 +219,9 @@ async function searchDenial($: $, input: SearchInput, agentId: string | undefine
   }
   const patterns = input.tool === 'Glob' ? [input.pattern] : input.glob !== undefined ? [input.glob] : []
   if (patterns.some(escapesRoot) || !(await inReadableArea($, real, agentId))) return `${base}: ${OUTSIDE}`
+  if (input.tool === 'Grep' && (await $.fs.stat(real, { resolve: true })).kind !== 'file') {
+    return lineSearchReason(input)
+  }
   return undefined
 }
 
@@ -330,7 +337,8 @@ export const register: Register = on => {
   )
 
   on('tool.call', { tool: 'Grep' }, async ($, e, next) => {
-    const reason = await searchDenial($, { tool: 'Grep', path: e.path, pattern: e.pattern, glob: e.glob }, e.agentId)
+    const input = { tool: 'Grep', path: e.path, pattern: e.pattern, glob: e.glob, type: e.type, output_mode: e.output_mode } as const
+    const reason = await searchDenial($, input, e.agentId)
     return reason ? { deny: denyText($.plugin.name, reason) } : next(e)
   }).catch(($, e, next) =>
     next.called ? next(e) : { deny: `${$.plugin.name}: axtarış yoxlaması xəta verdi.` },

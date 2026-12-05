@@ -225,6 +225,58 @@ function gitPaths(arg: string): string[] {
   return [value, afterRev]
 }
 
+// Tarixçənin MƏZMUNU göstərilmir: köhnə commit-də sonradan silinmiş parol qala bilər, hətta adi
+// test faylında. Diff təsdiqi üçün yalnız cari dəyişikliklər lazımdır (git status, git diff).
+// Ona görə log/show/diff/blame üçün parametrlərin icazəli siyahısı var:
+// - log: commit siyahısı və xülasə (-p, -u, -L, --word-diff, -G/-S yoxdur);
+// - show: yalnız xülasə parametri ilə (--stat, --name-only...), `rev:yol` olmaz;
+// - diff: işçi qovluq, --cached və ya HEAD ilə; köhnə commit olmaz;
+// - blame: yalnız cari fayl, revizyasız.
+const SUMMARY_FLAGS = /^(--stat|--shortstat|--numstat|--name-only|--name-status|--summary|-s|--no-patch)$/
+const DISPLAY_FLAGS = /^(--oneline|--format=.*|--pretty=.*|--abbrev-commit|--no-color|--color(=.*)?|--decorate(=.*)?|--no-decorate|--date=.*)$/
+const LOG_FLAGS = /^(-n|-\d+|--max-count=\d+|--graph|--all|--no-merges|--merges|--reverse|--follow|--since=.*|--until=.*|--after=.*|--before=.*|--author=.*|--grep=.*)$/
+const DIFF_FLAGS = /^(--cached|--staged|-w|--ignore-all-space|-b|--ignore-space-change|--diff-filter=.*|-U\d+|--unified=\d+|--minimal|--patience|--histogram|--no-ext-diff)$/
+const BLAME_FLAGS = /^(-L\d+,\d+|-w|-s|-e|--date=.*)$/
+
+const HISTORY = 'tarixçənin məzmunu göstərilmir; cari dəyişikliklər üçün git diff, tarixçə üçün --stat/--oneline'
+
+/** `--`-dan əvvəlki parametrlər və sözlər (revizyalar); `--`-dan sonrakılar yollardır. */
+function splitPathspec(args: string[]): { options: string[]; revisions: string[] } {
+  const cut = args.indexOf('--')
+  const before = cut === -1 ? args : args.slice(0, cut)
+  return { options: before.filter(a => a.startsWith('-')), revisions: before.filter(a => !a.startsWith('-')) }
+}
+
+function historyReason(sub: string, args: string[]): string | undefined {
+  const { options, revisions } = splitPathspec(args)
+  const unknown = (allowed: RegExp[]) => options.find(o => !allowed.some(re => re.test(o)))
+  switch (sub) {
+    case 'log': {
+      const bad = unknown([SUMMARY_FLAGS, DISPLAY_FLAGS, LOG_FLAGS])
+      return bad === undefined ? undefined : `git log ${bad}: ${HISTORY}`
+    }
+    case 'show': {
+      const bad = unknown([SUMMARY_FLAGS, DISPLAY_FLAGS])
+      if (bad !== undefined) return `git show ${bad}: ${HISTORY}`
+      if (revisions.some(r => r.includes(':'))) return `git show ${revisions.join(' ')}: ${HISTORY}`
+      return options.some(o => SUMMARY_FLAGS.test(o)) ? undefined : `git show: ${HISTORY}`
+    }
+    case 'diff': {
+      const bad = unknown([SUMMARY_FLAGS, DISPLAY_FLAGS, DIFF_FLAGS])
+      if (bad !== undefined) return `git diff ${bad} icazəli parametr deyil`
+      const old = revisions.find(r => r !== 'HEAD')
+      return old === undefined ? undefined : `git diff ${old}: ${HISTORY}`
+    }
+    case 'blame': {
+      const bad = unknown([BLAME_FLAGS])
+      if (bad !== undefined) return `git blame ${bad} icazəli parametr deyil`
+      const hasPathspec = args.includes('--')
+      return (hasPathspec ? revisions.length === 0 : revisions.length <= 1) ? undefined : `git blame: ${HISTORY}`
+    }
+  }
+  return undefined
+}
+
 function gitReason(args: string[]): string | undefined {
   let i = 0
   while (i < args.length && GIT_GLOBAL_OK.has(args[i] ?? '')) i++
@@ -237,7 +289,7 @@ function gitReason(args: string[]): string | undefined {
     if (gitPaths(arg).some(p => isSecret(p))) return `git ${sub}: sirr faylı (${arg})`
     if (sub === 'branch' && !GIT_BRANCH_OK.test(arg)) return 'git branch yalnız siyahı üçün'
   }
-  return undefined
+  return historyReason(sub, rest)
 }
 
 // ---------- əmrlər ----------

@@ -35,7 +35,7 @@ Test repo-nuzun qovluğunda `claude` işə salın və yazın:
 | Tag, spec və ya test sinfi | `/qa-agent:run login`, `/qa-agent:run specs/login.spec`, `/qa-agent:run LoginTest` |
 | Yalnız uğursuzları təkrar işə salmaq | `/qa-agent:run failed` |
 | Yeni test yazmaq və ya testi düzəltmək | `/qa-agent:write <ssenari>` |
-| Görüş transkriptindən tapşırıqlar | `/qa-agent:meeting <transkript-faylı>` (experimental) |
+| Görüş transkriptindən tapşırıqlar | `/qa-agent:meeting <transkript-faylı>` (experimental; fayl layihə qovluğunda olmalıdır) |
 
 Adi dillə də yaza bilərsiniz, məsələn: "login testlərini işə sal və uğursuzların səbəbini de".
 
@@ -68,7 +68,8 @@ Claude Code hər əmr üçün sizdən icazə soruşur. Test yazmazdan əvvəl pl
 `qa-agent` skill-ini işə saldığınız sessiyada plugin bu qaydaları **kodla** tətbiq edir. Bunlar prompt təlimatı deyil, model onları keçə bilməz:
 - fayl yazmaq yalnız test yollarında mümkündür: `tests/`, `test/` (məs. `src/test/java`), `specs/`, `*.spec`, `*_test.*`...;
 - `pom.xml`, `manifest.json`, `.env`, `.github/` və bənzər fayllar, eləcə də layihədən kənar yollar bloklanır;
-- sirr faylları (`.env*`, `*.pem`, `id_rsa`, `~/.m2/settings.xml`, Gauge-un `env/**/*.properties`...) oxunmur və axtarılmır;
+- sirr faylları (`.env*`, `*.pem`, `id_rsa`, `~/.m2/settings.xml`, Gauge-un `env/**/*.properties`...) oxunmur, axtarılmır və yazılmır. Qovluq üzrə axtarış sətirləri yalnız kod və test fayllarında göstərir (`*.java`, `*.spec`...): "password" axtarışı konfiqurasiyadakı parolu göstərməsin;
+- git tarixçəsinin məzmunu (`git log -p`, `git show <commit>`, köhnə commit ilə `git diff`) göstərilmir, yalnız cari dəyişikliklər və xülasə (`--stat`, `--oneline`);
 - layihədən kənar fayllar oxunmur və axtarılmır (Claude Code-un uzun test çıxışını yazdığı sessiya faylları istisnadır);
 - Bash yalnız test runner-ləri (`mvn`, `gauge`, `gradle`, `pytest`, `npm test`) və yalnız-oxuyan git əmrləri üçündür. Runner adı ilə (`mvn`) və ya kökdəki `./mvnw` ilə işə salınır, arqumentləri də yoxlanılır: məsələn `tests/mvn.cmd`, `mvn exec:exec` və ya `-f başqa/pom.xml` olmaz;
 - **testlər siz `təsdiq` yazana qədər işə düşmür:** sessiyada ilk dəfə və agent hər dəfə test yazandan sonra. Agent `git status` və diff-i göstərir. Ona baxın, sonra ayrıca mesajda yalnız `təsdiq` yazın. Seçim düyməsi ilə verilən cavab təsdiq sayılmır.

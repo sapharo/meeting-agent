@@ -41,13 +41,16 @@ export const pathMatches = (path: string, patterns: readonly string[]) =>
 
 export type WriteVerdict = 'ok' | 'forbidden' | 'not_allowed'
 
-/** Python-dakı path_violations ilə eyni sıra: əvvəl qadağan siyahı, sonra icazəli. */
+export const isSecret = (path: string) => pathMatches(path, SECRET_READ_PATHS)
+
+/**
+ * Python-dakı write_verdict ilə eyni: əvvəl qadağan siyahı və sirlər, sonra icazəli siyahı.
+ * Sirr faylı icazəli test qovluğunda olsa da yazılmır (məs. tests/env/qa/user.properties).
+ */
 export function checkWrite(relPath: string, allowed: readonly string[] = ALLOWED_PATHS_DEFAULT): WriteVerdict {
-  if (pathMatches(relPath, FORBIDDEN_PATHS)) return 'forbidden'
+  if (pathMatches(relPath, FORBIDDEN_PATHS) || isSecret(relPath)) return 'forbidden'
   return pathMatches(relPath, allowed) ? 'ok' : 'not_allowed'
 }
-
-export const isSecret = (path: string) => pathMatches(path, SECRET_READ_PATHS)
 
 /** Yolu müqayisə üçün normallaşdırır: `/` ayırıcısı, sonda `/` yoxdur. */
 export const normalize = (path: string) => path.replace(/\\/g, '/').replace(/\/+$/, '')

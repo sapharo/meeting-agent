@@ -17,6 +17,14 @@ test('ortaq oxuma nümunələri (Python ilə eyni nəticə)', () => {
   }
 })
 
+test('sirr faylları test qovluğunda olsa da yazılmır (review 0.5.0)', () => {
+  const secrets = READ_CASES.filter(([, verdict]) => verdict === 'secret').map(([path]) => path)
+  expect(secrets.length > 0).toBe(true)
+  for (const path of secrets.flatMap(p => [p, `tests/${p}`])) {
+    expect({ path, verdict: checkWrite(path) }).toEqual({ path, verdict: 'forbidden' })
+  }
+})
+
 test('glob: ** qovluqlardan keçir, * və ? keçmir, nöqtə hərfi mənadadır', () => {
   const cases: [string, string, boolean][] = [
     ['tests/**', 'tests/a/b/c.py', true],

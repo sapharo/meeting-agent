@@ -24,8 +24,16 @@ Format: hər buraxılış üçün nə dəyişdi, xüsusilə **davranış dəyiş
   - Qovluqları müəyyən etmək olmursa, kənar oxunmur.
 - **Gauge-un `env/**/*.properties` faylları sirr sayılır.** Onlarda test mühitinin parolu ola bilər. Agent mühitin adını görür, faylın məzmununu görmür.
 
+**Təhlükəsizlik (ikinci review)**
+- **Qovluq üzrə Grep konfiqurasiya fayllarının sətirlərini göstərmir.** Əvvəl "password" axtarışı `content` rejimində Gauge-un `env/**/*.properties` parollarını göstərirdi. Bu, adi iş axını idi. İndi qovluq üzrə `content`/`count` yalnız `type` (`java`, `py`, `js`, `ts`, `csharp`, `go`) və ya `glob` (`*.java`, `*.spec`...) ilə icazəlidir. `files_with_matches` və konkret fayl üzrə axtarış dəyişmir (`plugin/hooks/policy/search.ts`).
+- **Sirr faylları test qovluğunda da yazılmır** (məs. `tests/env/qa/user.properties`). Hook və `meeting_agent.py` eyni qaydanı işlədir (`checkWrite` / `write_verdict`).
+- **git tarixçəsinin məzmunu göstərilmir:** `git log -p`, `git show <commit>`, `git show rev:yol`, köhnə commit ilə `git diff`, revizya ilə `git blame`. Köhnə commit-də sonradan silinmiş parol qala bilər. Diff təsdiqi üçün lazım olanlar icazəlidir: `git status`, `git diff`, `git diff --cached`, `git diff HEAD`, `--stat`/`--oneline` xülasələri.
+
+**Davranış dəyişiklikləri (ikinci review)**
+- `/qa-agent:meeting`: transkript layihə qovluğunda olmalıdır (QA rejimində kənar oxunmur).
+
 **Sənədlər**
-- SECURITY.md: yol göstərilmədən `git log -p`, `git show HEAD`, `git diff` izlənən sirri göstərə bilər (məhdudiyyət 3); `--resume`-dan sonra qapının bağlı başlaması (məhdudiyyət 4).
+- SECURITY.md: məhdudiyyət 3 yeniləndi (kod faylındakı sirr, cari `git diff`, `files_with_matches` ilə "var/yox" yoxlaması); `--resume`-dan sonra qapının bağlı başlaması (məhdudiyyət 4).
 
 **Regression**
 - `scripts/check.py`: `$.session.info` icazəli siyahıya əlavə olundu (yalnız oxuyur: sessiyanın qovluqları).

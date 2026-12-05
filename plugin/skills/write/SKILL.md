@@ -27,7 +27,7 @@ Ssenari: `$ARGUMENTS`. Boşdursa, istifadəçidən soruş.
 
 - Ssenarini dəqiqləşdir: nə yoxlanılır, ön şərtlər, gözlənilən nəticə. Qeyri-müəyyən bir şey varsa, soruş.
 - `qa_detect` alətini çağır.
-- Mövcud üslubu Glob, Grep və Read ilə öyrən:
+- Mövcud üslubu Glob, Grep və Read ilə öyrən. Qovluq üzrə Grep-də sətirləri (`output_mode: content`) görmək üçün `type` (`java`, `py`...) və ya `glob` (`*.java`, `*.spec`) ver: plugin konfiqurasiya fayllarının sətirlərini göstərmir, çünki orada parol ola bilər.
   - **Gauge:** `specs/*.spec` və concept-lər, step implementasiyaları (adətən `src/test/java`). Mövcud step-ləri təkrar istifadə et.
   - **Selenium:** Page Object-lər, lokator strategiyası, driver və wait helper-ləri, base class.
   - **JUnit/TestNG/pytest:** adlandırma, annotasiyalar, fixture-lər.
