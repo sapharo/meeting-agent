@@ -5,7 +5,26 @@ Format: hər buraxılış üçün nə dəyişdi, xüsusilə **davranış dəyiş
 Ətraflı iş hesabatları (niyə, necə yoxlanıldı, açıq qalanlar): [docs/changes/](docs/changes/).
 - 0.2.0 və 0.3.0: [2026-12-04-qa-agent-0.2-0.3.md](docs/changes/2026-12-04-qa-agent-0.2-0.3.md)
 - 0.4.0: [2026-12-04-qa-agent-0.4.md](docs/changes/2026-12-04-qa-agent-0.4.md)
-- 0.5.0: [2026-12-05-qa-agent-0.5.md](docs/changes/2026-12-05-qa-agent-0.5.md)
+- 0.5.0 və 0.5.1: [2026-12-05-qa-agent-0.5.md](docs/changes/2026-12-05-qa-agent-0.5.md)
+
+## 0.5.1 (2026-12-05)
+
+0.5.0-ın ikinci review-u və sessiya çıxış qovluğu istisnasının gücləndirilməsi. Hər düzəliş əvvəlcə uğursuz olan testlə gəlib, yeni guard-lar mutasiya ilə yoxlanılıb.
+
+**Təhlükəsizlik**
+- **Qovluq üzrə Grep konfiqurasiya fayllarının sətirlərini göstərmir.** Əvvəl "password" axtarışı `content` rejimində Gauge-un `env/**/*.properties` parollarını göstərirdi. Bu, adi iş axını idi. İndi qovluq üzrə `content`/`count` yalnız `type` (`java`, `py`, `js`, `ts`, `csharp`, `go`) və ya `glob` (`*.java`, `*.spec`...) ilə icazəlidir. `files_with_matches` və konkret fayl üzrə axtarış dəyişmir (`plugin/hooks/policy/search.ts`).
+- **Sirr faylları test qovluğunda da yazılmır** (məs. `tests/env/qa/user.properties`). Hook və `meeting_agent.py` eyni qaydanı işlədir (`checkWrite` / `write_verdict`).
+- **git tarixçəsinin məzmunu göstərilmir:** `git log -p`, `git show <commit>`, `git show rev:yol`, köhnə commit ilə `git diff`, revizya ilə `git blame`. Köhnə commit-də sonradan silinmiş parol qala bilər. Diff təsdiqi üçün lazım olanlar icazəlidir: `git status`, `git diff`, `git diff --cached`, `git diff HEAD`, `--stat`/`--oneline` xülasələri.
+- **Sessiya çıxış qovluğu istisnası yalnız cari sessiyaya aiddir.** 0.5.0-da `tasks` "scratchpad-ın yuxarı qovluğu sessiyanındır" fərziyyəsinə əsaslanırdı, istisna qovluğunun özü symlink ola bilərdi.
+  - Yollar `$.session.info()`-nun dəqiq yollarından hesablanır, pattern işlədilmir. `tasks` yalnız scratchpad-ın qovluğu sessiyanın id-si ilə adlananda verilir.
+  - Symlink olan sessiya və ya çıxış qovluğu üçün istisna verilmir. İçəridəki symlink və `..` real yola görə yoxlanılır.
+
+**Davranış dəyişiklikləri**
+- `/qa-agent:meeting`: transkript layihə qovluğunda olmalıdır (0.5.0-dan QA rejimində kənar oxunmur).
+- Qovluq üzrə `content` rejimində Grep `type` və ya `glob` tələb edir. Skill-lər və `qa-executor` bunu bilir.
+
+**Sənədlər**
+- SECURITY.md: məhdudiyyət 3 yeniləndi (kod faylındakı sirr, cari `git diff`, `files_with_matches` ilə "var/yox" yoxlaması).
 
 ## 0.5.0 (2026-12-05)
 
@@ -18,22 +37,11 @@ Format: hər buraxılış üçün nə dəyişdi, xüsusilə **davranış dəyiş
 
 **Davranış dəyişiklikləri**
 - **Diff qapısı sessiyanın başlanğıcında bağlıdır.** Səbəb: agent sessiya A-da test yazırdı, istifadəçi `təsdiq` yazmadan bağlayırdı, yeni sessiyada `/qa-agent:run` təsdiqlənməmiş kodu işə salırdı. İndi QA rejimi sessiyada açılanda testlər bir dəfə `təsdiq` tələb edir. `run` skill-i əvvəlcə `git status` və diff-i göstərir. Skill-in təkrar çağırılması təsdiqi sıfırlamır.
-- **QA rejimində əsas sessiya da layihədən kənarı oxumur və axtarmır** (əvvəl yalnız `qa-executor`). İstisna: Claude Code-un yalnız bu sessiya üçün yazdığı çıxış qovluqları (`<id>/tool-results`, `<id>/tasks`), çünki uzun `mvn test` çıxışı orada saxlanılır.
-  - Yollar `$.session.info()`-nun dəqiq yollarından hesablanır, pattern işlədilmir. `tasks` yalnız scratchpad-ın qovluğu sessiyanın id-si ilə adlananda verilir.
-  - Symlink olan sessiya və ya çıxış qovluğu üçün istisna verilmir. İçəridəki symlink və `..` real yola görə yoxlanılır.
-  - Qovluqları müəyyən etmək olmursa, kənar oxunmur.
+- **QA rejimində əsas sessiya da layihədən kənarı oxumur və axtarmır** (əvvəl yalnız `qa-executor`). İstisna: Claude Code-un bu sessiya üçün yazdığı çıxış qovluqları (`tool-results`, `tasks`), çünki uzun `mvn test` çıxışı orada saxlanılır. Qovluqları müəyyən etmək olmursa, kənar oxunmur.
 - **Gauge-un `env/**/*.properties` faylları sirr sayılır.** Onlarda test mühitinin parolu ola bilər. Agent mühitin adını görür, faylın məzmununu görmür.
 
-**Təhlükəsizlik (ikinci review)**
-- **Qovluq üzrə Grep konfiqurasiya fayllarının sətirlərini göstərmir.** Əvvəl "password" axtarışı `content` rejimində Gauge-un `env/**/*.properties` parollarını göstərirdi. Bu, adi iş axını idi. İndi qovluq üzrə `content`/`count` yalnız `type` (`java`, `py`, `js`, `ts`, `csharp`, `go`) və ya `glob` (`*.java`, `*.spec`...) ilə icazəlidir. `files_with_matches` və konkret fayl üzrə axtarış dəyişmir (`plugin/hooks/policy/search.ts`).
-- **Sirr faylları test qovluğunda da yazılmır** (məs. `tests/env/qa/user.properties`). Hook və `meeting_agent.py` eyni qaydanı işlədir (`checkWrite` / `write_verdict`).
-- **git tarixçəsinin məzmunu göstərilmir:** `git log -p`, `git show <commit>`, `git show rev:yol`, köhnə commit ilə `git diff`, revizya ilə `git blame`. Köhnə commit-də sonradan silinmiş parol qala bilər. Diff təsdiqi üçün lazım olanlar icazəlidir: `git status`, `git diff`, `git diff --cached`, `git diff HEAD`, `--stat`/`--oneline` xülasələri.
-
-**Davranış dəyişiklikləri (ikinci review)**
-- `/qa-agent:meeting`: transkript layihə qovluğunda olmalıdır (QA rejimində kənar oxunmur).
-
 **Sənədlər**
-- SECURITY.md: məhdudiyyət 3 yeniləndi (kod faylındakı sirr, cari `git diff`, `files_with_matches` ilə "var/yox" yoxlaması); `--resume`-dan sonra qapının bağlı başlaması (məhdudiyyət 4).
+- SECURITY.md: yol göstərilmədən `git log -p`, `git show HEAD`, `git diff` izlənən sirri göstərə bilər (məhdudiyyət 3; 0.5.1-də bağlandı); `--resume`-dan sonra qapının bağlı başlaması (məhdudiyyət 4).
 
 **Regression**
 - `scripts/check.py`: `$.session.info` icazəli siyahıya əlavə olundu (yalnız oxuyur: sessiyanın qovluqları).
