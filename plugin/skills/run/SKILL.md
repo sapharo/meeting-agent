@@ -42,7 +42,10 @@ Plugin sessiyada testləri ilk dəfə işə salmazdan əvvəl, eləcə də agent
 - `git status --porcelain` və `git diff --stat` göstər. Commit olunmamış test faylları varsa, onların `git diff`-ini də göstər. Repo təmizdirsə, bunu de.
 - İstifadəçiyə de: "Testlər bu kodu icra edəcək. İşə salmaq üçün ayrıca mesajda yalnız `təsdiq` yazın." Cavabı gözlə. Təsdiqi seçim sualı ilə istəmə, çünki seçim düyməsi qapını açmır.
 
-Sonra əmri Bash ilə işə sal. Claude Code icazə soruşacaq, istifadəçi əmri görüb təsdiqləyir. Uzun testlər üçün timeout 10 dəqiqəyə qədər ola bilər. Çıxışın yalnız sonunu və xülasəsini oxu. Çıxış çox uzundursa, Claude Code onu sessiyanın faylına yazır: o faylı Read və ya Grep ilə oxumaq olar.
+Sonra əmri Bash ilə işə sal. Claude Code icazə soruşacaq, istifadəçi əmri görüb təsdiqləyir.
+- **Bütün dəst, Selenium/UI testləri və ya bir neçə dəqiqədən uzun çəkə biləcək hər şey arxa planda işə salınır** (`run_in_background: true`). Bash-in gözləmə limiti 10 dəqiqədir, limitdən keçən əmr yarıda kəsilir. İstifadəçiyə testlərin arxa planda işlədiyini de. Bitmə bildirişini gözlə, çıxışı təkrar-təkrar yoxlama.
+- Qısa, filtrlənmiş işə salma (bir sinif və ya bir spec) adi qaydada, timeout 10 dəqiqəyə qədər.
+- Çıxışın yalnız sonunu və xülasəsini oxu. Uzun çıxışı Claude Code sessiyanın faylına yazır (arxa plan tapşırığının çıxışı da): o faylı Read və ya Grep ilə oxumaq olar.
 
 ## 4. Nəticəni təhlil et
 

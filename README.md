@@ -82,7 +82,7 @@ Bu rejim sessiya bitənə qədər qalır. Başqa iş üçün yeni Claude Code se
 - **"QA rejimində icazəli deyil"**: əmr icazəli siyahıdan kənardadır, məsələn layihənin xüsusi `-D` açarı, Maven profili (`-P`) və ya `npm test -- ...`. Əmri öz terminalınızda işlədin.
 - **Testlər "hələ təsdiqlənməyib" deyə bloklanır:** diff-ə baxın və ayrıca mesajda `təsdiq` yazın.
 - **Framework tanınmadı:** agent test əmrini soruşacaq, əmri özünüz deyin.
-- **Testlər çox uzun çəkir:** filtr işlədin, məsələn `/qa-agent:run <tag>`.
+- **Testlər çox uzun çəkir:** agent bütün dəsti və UI testlərini arxa planda işə salır, çünki bir əmrin gözləmə limiti 10 dəqiqədir. Bitəndə nəticəni özü göstərir. Daha tez nəticə üçün filtr işlədin, məsələn `/qa-agent:run <tag>`.
 - **Plugin-in əmr qaydası bütün sessiyalarda işləyir.** `git reset --hard`, `rm -r`, force push və `prod` sözü olan əmrlər hər yerdə bloklanır. Lazımdırsa, özünüz terminalda icra edin və ya plugin-i söndürün: `/plugin disable qa-agent`.
 
 ## Əlavə sənədlər

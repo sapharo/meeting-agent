@@ -602,8 +602,12 @@ test('diff qapısı sessiyanın başlanğıcında bağlıdır: əvvəlki sessiya
   expect(denied(await bash('git diff'))).toBe(false)
   await confirm($, 'təsdiq', 'peer-send-message')
   expect(denied(await bash('mvn test'))).toBe(true)
+  // uzun dəst arxa planda işə salınır (run skill-i): qapı ona da aiddir
+  const background = () => $.tool.call({ tool: 'Bash', command: 'mvn test', run_in_background: true })
+  expect(denied(await background())).toBe(true)
   await confirm($)
   expect(denied(await bash('mvn test'))).toBe(false)
+  expect(denied(await background())).toBe(false)
   // skill-in təkrar çağırılması təsdiqi sıfırlamır: qapı yalnız yeni yazıdan sonra bağlanır
   await enableQaMode($)
   expect(denied(await bash('gauge run specs'))).toBe(false)

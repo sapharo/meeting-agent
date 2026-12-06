@@ -7,6 +7,13 @@ Format: hər buraxılış üçün nə dəyişdi, xüsusilə **davranış dəyiş
 - 0.4.0: [2026-12-04-qa-agent-0.4.md](docs/changes/2026-12-04-qa-agent-0.4.md)
 - 0.5.0, 0.5.1 və 0.5.2: [2026-12-05-qa-agent-0.5.md](docs/changes/2026-12-05-qa-agent-0.5.md)
 
+## 0.5.4 (2026-12-07)
+
+İlk e2e-nin ikinci nəticəsi.
+
+**Davranış dəyişiklikləri**
+- **Uzun test dəstləri arxa planda işə salınır** (`run` skill-i). E2E-də 78 UI testi 9 dəq 20 san çəkdi, Bash-in gözləmə limiti isə 10 dəqiqədir. Bütün dəst və UI testləri `run_in_background` ilə işləyir, çıxış sessiyanın `tasks` faylından oxunur. `təsdiq` qapısı arxa plan əmrinə də aiddir (hook testi əlavə olundu).
+
 ## 0.5.3 (2026-12-07)
 
 İlk e2e (Claude Code 2.1.337, Maven + Selenium + TestNG layihəsi).
