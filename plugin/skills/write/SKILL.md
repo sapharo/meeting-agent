@@ -15,6 +15,7 @@ Ssenari: `$ARGUMENTS`. Boşdursa, istifadəçidən soruş.
   - yalnız test yollarına yazmaq olar: `tests/`, `test/` (məs. `src/test/java`), `specs/`, `spec/`, `__tests__/`, `*.spec`, `*.spec.*`, `*.test.*`, `*_test.*`, `test_*.py`;
   - məhsul kodu, `pom.xml` və digər manifestlər, konfiqurasiya, `.env` və layihədən kənar yollar bloklanır;
   - Bash yalnız test runner-ləri və yalnız-oxuyan git əmrləri üçündür.
+- Git əmrlərini tək-tək işlət: hər Bash çağırışında bir əmr, `|`, `&&` və `;` olmadan. Birləşdirilmiş əmr bloklanır. Branch-ları və ya köhnə commit-ləri müqayisə etmək (`git diff <branch1> <branch2>`) də bloklanır: bu lazımdırsa, istifadəçiyə öz terminalında işlətməyi təklif et.
 - Bloklansan, başqa yol axtarma: yolu dəyişməyə və ya faylı başqa üsulla yazmağa cəhd etmə. Səbəbi istifadəçiyə de.
 - Faylları yalnız `Write`/`Edit` ilə dəyiş (və ya `qa-executor` ilə). Heç vaxt shell ilə fayl yaratma və dəyişmə.
 - **Plan təsdiqlənmədən heç bir faylı dəyişmə.** **Diff göstərilib təsdiqlənmədən testləri işə salma:** testlər yazılan kodu bu kompüterdə icra edir. Bu qapını plugin kodla tətbiq edir: istifadəçi ayrıca mesajda `təsdiq` yazana qədər test runner-ləri bloklanır.
@@ -42,7 +43,7 @@ Ssenari: `$ARGUMENTS`. Boşdursa, istifadəçidən soruş.
 
 Yeni asılılıq (`pom.xml`) və ya konfiqurasiya dəyişikliyi lazımdırsa, onu etmə: istifadəçiyə nəyin lazım olduğunu de, o özü əlavə edəcək.
 
-İstifadəçi planı təsdiqləməyincə davam etmə.
+İstifadəçi planı təsdiqləməyincə davam etmə. İstifadəçi təsdiqlə birlikdə planı dəyişirsə (məsələn, "yalnız 2-cini yaz, amma neqativ et", başqa fayl, başqa addımlar), yazmadan əvvəl yenilənmiş planı qısaca göstər və yenidən təsdiq al. Yalnız ifadəni dəqiqləşdirən kiçik düzəliş üçün bu lazım deyil.
 
 ## 3. Yaz
 

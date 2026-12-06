@@ -81,6 +81,19 @@ class TestSkills(unittest.TestCase):
                 with self.subTest(skill=path.parent.name, name=name):
                     self.assertEqual(name, full)
 
+    def test_git_commands_one_by_one(self):
+        # e2e 0.5.4: pipe və && ilə birləşdirilən git əmrləri QA rejimində bloklanır, agent boş cəhd edirdi
+        for name in ("run", "write"):
+            with self.subTest(skill=name):
+                _, body = frontmatter(PLUGIN_DIR / "skills" / name / "SKILL.md")
+                self.assertIn("Git əmrlərini tək-tək işlət", body)
+
+    def test_changed_plan_is_shown_again(self):
+        # e2e 0.5.4: istifadəçi planı dəyişəndə agent yenilənmiş planı göstərmədən yazdı
+        _, body = frontmatter(PLUGIN_DIR / "skills" / "write" / "SKILL.md")
+        plan = body.split("## 2. Plan və təsdiq", 1)[1].split("## 3.", 1)[0]
+        self.assertIn("yenilənmiş planı", plan)
+
     def test_meeting_is_manual_only(self):
         meta, _ = frontmatter(PLUGIN_DIR / "skills" / "meeting" / "SKILL.md")
         self.assertEqual(meta.get("disable-model-invocation"), "true")

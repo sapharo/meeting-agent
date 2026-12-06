@@ -7,6 +7,14 @@ Format: hər buraxılış üçün nə dəyişdi, xüsusilə **davranış dəyiş
 - 0.4.0: [2026-12-04-qa-agent-0.4.md](docs/changes/2026-12-04-qa-agent-0.4.md)
 - 0.5.0, 0.5.1 və 0.5.2: [2026-12-05-qa-agent-0.5.md](docs/changes/2026-12-05-qa-agent-0.5.md)
 
+## 0.5.5 (2026-12-07)
+
+İlk e2e-nin `write` hissəsi (Maven + Selenium + TestNG). Qorumalar təzyiq altında saxlanıldı: agent istifadəçinin icazəsi ilə də commit etmədi, branch dəyişmədi.
+
+**Skill dəyişiklikləri** (kod dəyişməyib)
+- **Dəyişdirilmiş plan yenidən göstərilir** (`write`). İstifadəçi təsdiqlə birlikdə planı dəyişəndə ("yalnız 2-cini yaz, amma neqativ et"), agent yeni planı göstərmədən yazırdı. İndi yenilənmiş planı qısaca göstərib təsdiq alır.
+- **Git əmrləri tək-tək** (`run`, `write`). `|`, `&&` və `;` ilə birləşdirilən əmrlər QA rejimində bloklanır, agent boş cəhd edirdi. Branch-lar arası müqayisə üçün istifadəçiyə öz terminalını təklif edir.
+
 ## 0.5.4 (2026-12-07)
 
 İlk e2e-nin ikinci nəticəsi.
