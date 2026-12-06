@@ -267,8 +267,10 @@ export const register: Register = on => {
   on('tool.run', { tool: DETECT_TOOL_FULL }, async $ => {
     const root = await projectRoot($)
     if (root === undefined) return { deny: 'Layihə qovluğunu müəyyən etmək olmadı.' }
-    const detection = await detect(repoProbe($, root))
-    return { result: detection, content: [{ type: 'text', text: JSON.stringify(detection, null, 2) }] }
+    // Mühərrik plugin alətinin nəticəsini MCP forması ilə yoxlayır (string, content massivi və ya
+    // undefined): obyekt qaytarılsa, alət xəta verir. Ona görə nəticə JSON mətnidir.
+    const text = JSON.stringify(await detect(repoProbe($, root)), null, 2)
+    return { result: text, content: [{ type: 'text', text }] }
   })
 
   // QA rejimi: plugin-in skill-i bu sessiyada işə salınanda açılır, sessiya ərzində bağlanmır.

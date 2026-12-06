@@ -7,6 +7,13 @@ Format: hər buraxılış üçün nə dəyişdi, xüsusilə **davranış dəyiş
 - 0.4.0: [2026-12-04-qa-agent-0.4.md](docs/changes/2026-12-04-qa-agent-0.4.md)
 - 0.5.0, 0.5.1 və 0.5.2: [2026-12-05-qa-agent-0.5.md](docs/changes/2026-12-05-qa-agent-0.5.md)
 
+## 0.5.3 (2026-12-07)
+
+İlk e2e (Claude Code 2.1.337, Maven + Selenium + TestNG layihəsi).
+
+**Düzəlişlər**
+- **`qa_detect` aləti xəta verirdi:** "result that does not match its output shape". Mühərrik plugin alətinin nəticəsini MCP forması ilə yoxlayır (mətn, content massivi və ya boş), alət isə obyekt qaytarırdı. İndi nəticə JSON mətnidir. Hook testi nəticənin mətn olmasını yoxlayır, real CLI-də də yoxlanılıb.
+
 ## 0.5.2 (2026-12-05)
 
 0.5.1-in review-u: git tarixçəsinin bağlanması natamam idi.

@@ -61,9 +61,13 @@ test('qa_detect: layihə fayllarından tanıyır, kökdən kənara aparan faylı
   const reads: string[] = []
   engine(on, reads)
   const r = await $.tool.run({ tool: 'mcp__qa-agent__qa_detect' } as never)
-  const result = (r as { result?: { frameworks: { id: string }[]; selenium: { detected: boolean } } }).result
-  expect(result?.frameworks.map(f => f.id)).toEqual(['gauge-maven'])
-  expect(result?.selenium.detected).toBe(true)
+  // Mühərrik plugin alətinin nəticəsini MCP forması ilə yoxlayır: string, content massivi və ya
+  // undefined. Obyekt qaytarılsa, alət real sessiyada xəta verir (2.1.337, e2e).
+  const raw = (r as { result?: unknown }).result
+  expect(typeof raw).toBe('string')
+  const result = JSON.parse(String(raw)) as { frameworks: { id: string }[]; selenium: { detected: boolean } }
+  expect(result.frameworks.map(f => f.id)).toEqual(['gauge-maven'])
+  expect(result.selenium.detected).toBe(true)
   expect(reads.includes('/repo/package.json')).toBe(false) // symlink -> /outside
   expect(reads.every(p => p.startsWith('/repo/'))).toBe(true)
 })
