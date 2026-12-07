@@ -7,6 +7,12 @@ Format: hər buraxılış üçün nə dəyişdi, xüsusilə **davranış dəyiş
 - 0.4.0: [2026-12-04-qa-agent-0.4.md](docs/changes/2026-12-04-qa-agent-0.4.md)
 - 0.5.0, 0.5.1 və 0.5.2: [2026-12-05-qa-agent-0.5.md](docs/changes/2026-12-05-qa-agent-0.5.md)
 
+## 0.5.7 (2026-12-08)
+
+**Skill dəyişiklikləri** (`write`, kod dəyişməyib)
+- **Defolt olaraq tələbin mənbəyi soruşulur.** Ssenaridə gözlənilən nəticənin mənbəyi yoxdursa, agent əvvəlcə ticket və ya tələb sənədi istəyir. Kəşfiyyat testinə yalnız istifadəçinin açıq razılığı ilə keçir.
+- **Mənbə uydurulmur.** Tələbə əsaslanan testin şərhində yalnız istifadəçinin verdiyi və ya repo-da görünən ticket və sənəd olur. Təxmin edilən tələb mənbə sayılmır, belə test kəşfiyyat testidir.
+
 ## 0.5.6 (2026-12-08)
 
 E2E: tələbsiz (fərziyyə ilə) yazılan testlər.

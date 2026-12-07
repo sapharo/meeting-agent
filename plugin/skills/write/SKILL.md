@@ -37,7 +37,9 @@ Ssenari: `$ARGUMENTS`. Boşdursa, istifadəçidən soruş.
 
 ### Testin növü: gözlənilən nəticə haradan gəlir
 
-- **Tələbə əsaslanan:** gözlənilən nəticə tələbdən, ticket-dən və ya spesifikasiyadan gəlir. Testin üstündə şərhlə mənbəni göstər (ticket açarı, sənəd). Bu, adi regression testidir.
+Ssenaridə gözlənilən nəticənin mənbəyi yoxdursa, əvvəlcə tələbin mənbəyini soruş: ticket, tələb sənədi, spesifikasiya. Kəşfiyyat testinə yalnız istifadəçinin açıq razılığı ilə keç: mənbə olmadığını deyir və ya fərziyyə ilə yazmağı özü istəyir.
+
+- **Tələbə əsaslanan:** gözlənilən nəticə tələbdən, ticket-dən və ya spesifikasiyadan gəlir. Testin üstündə şərhlə mənbəni göstər (ticket açarı, sənəd). Bu, adi regression testidir. Mənbəni uydurma: şərhə yalnız istifadəçinin verdiyi və ya repo-da gördüyün ticket və sənədi yaz. "Yəqin tələb belədir" mənbə deyil: belə test kəşfiyyat testidir.
 - **Kəşfiyyat (exploratory):** tələb yoxdur, gözlənilən nəticə risk fərziyyəsidir. İstifadəçiyə bunun kəşfiyyat testi olduğunu de. Test:
   - layihənin qrup/tag mexanizmi ilə işarələnir: TestNG `@Test(groups = "exploratory")`, JUnit 5 `@Tag("exploratory")`, Gauge spec və ya ssenari tag-i `exploratory`, pytest `@pytest.mark.exploratory`. pytest marker-i qeydiyyatda deyilsə, istifadəçiyə onu `pytest.ini`-yə özünün əlavə etməsini de;
   - üstündə şərh olur: `Kəşfiyyat: tələb yoxdur. Risk: <nə səhv gedə bilər>`;

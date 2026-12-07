@@ -113,6 +113,14 @@ class TestSkills(unittest.TestCase):
         self.assertIn("exploratory", report)
         self.assertIn("davranışın doğru olduğunu sübut etmir", report)
 
+    def test_requirement_source_first_and_never_invented(self):
+        # 0.5.7: defolt olaraq mənbə soruşulur, kəşfiyyata yalnız açıq razılıqla keçilir; mənbə uydurulmur
+        _, write = frontmatter(PLUGIN_DIR / "skills" / "write" / "SKILL.md")
+        kinds = write.split("### Testin növü", 1)[1].split("## 2.", 1)[0]
+        for text in ("əvvəlcə tələbin mənbəyini soruş", "açıq razılığı ilə", "Mənbəni uydurma"):
+            with self.subTest(text=text):
+                self.assertIn(text, kinds)
+
     def test_meeting_is_manual_only(self):
         meta, _ = frontmatter(PLUGIN_DIR / "skills" / "meeting" / "SKILL.md")
         self.assertEqual(meta.get("disable-model-invocation"), "true")
