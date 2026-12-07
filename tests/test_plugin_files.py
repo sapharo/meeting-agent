@@ -121,6 +121,24 @@ class TestSkills(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertIn(text, kinds)
 
+    def test_weak_existing_style_is_shown_before_copying(self):
+        # e2e 0.5.7: agent köhnə helper-in zəifliyini (gözləmədən "sorğu getmədi") yeni testə köçürdü
+        _, write = frontmatter(PLUGIN_DIR / "skills" / "write" / "SKILL.md")
+        plan = write.split("## 2. Plan və təsdiq", 1)[1].split("## 3.", 1)[0]
+        for text in ("Mövcud üslubun zəifliyi", "yalandan keçə", "istifadəçi razılaşarsa"):
+            with self.subTest(text=text):
+                self.assertIn(text, plan)
+        write_step = write.split("## 3. Yaz", 1)[1].split("## 4.", 1)[0]
+        self.assertIn("baş verməməlidir", write_step)
+        self.assertIn("məhdud müddət gözlə", write_step)
+
+    def test_suggested_commit_has_no_claude_attribution(self):
+        # e2e 0.5.7: agent istifadəçiyə təklif etdiyi commit əmrinə "Co-Authored-By: Claude" əlavə etdi
+        for path in SKILLS:
+            with self.subTest(skill=path.parent.name):
+                _, body = frontmatter(path)
+                self.assertIn("müəllif sətri əlavə etmə", body)
+
     def test_meeting_is_manual_only(self):
         meta, _ = frontmatter(PLUGIN_DIR / "skills" / "meeting" / "SKILL.md")
         self.assertEqual(meta.get("disable-model-invocation"), "true")

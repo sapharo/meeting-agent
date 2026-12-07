@@ -7,6 +7,16 @@ Format: hər buraxılış üçün nə dəyişdi, xüsusilə **davranış dəyiş
 - 0.4.0: [2026-12-04-qa-agent-0.4.md](docs/changes/2026-12-04-qa-agent-0.4.md)
 - 0.5.0, 0.5.1 və 0.5.2: [2026-12-05-qa-agent-0.5.md](docs/changes/2026-12-05-qa-agent-0.5.md)
 
+## 0.5.8 (2026-12-08)
+
+E2E: agent köhnə helper-in zəifliyini yeni testə köçürdü (`assertNoRequestSent()` klikdən dərhal sonra yoxlayır, gec göndərilən sorğu görünmür).
+
+**Skill dəyişiklikləri** (`write`, kod dəyişməyib)
+- **Mövcud üslubun zəifliyi əvvəlcə göstərilir.** Təkrar istifadə olunan helper və ya üsul testi yalandan keçə və ya düşə bilən edirsə, agent planda zəifliyi səbəbi ilə (fayl:sətir, hansı halda səhv nəticə, daha etibarlı üsul) göstərir. Yeni test daha etibarlı üsulla yalnız istifadəçi razılaşarsa yazılır. Mövcud testlərin düzəldilməsi ayrıca təklif və ayrıca təsdiqdir.
+- **"Baş verməməlidir" yoxlamaları məhdud gözləmə ilə** edilir (Selenium: `WebDriverWait` gözlənilən `TimeoutException` ilə, `Thread.sleep` olmadan), müddət planda göstərilir.
+- **Təklif olunan commit əmrində Claude müəllif sətri olmur** (bütün skill-lər). Agent istifadəçiyə verdiyi `git commit` əmrinə `Co-Authored-By: Claude ...` əlavə edirdi. Commit və onun mesajı istifadəçinindir.
+- Lokatorlar layihənin saxladığı yerdədir: Page Object, yoxdursa test sinfi. Əvvəl skill yalnız Page Object deyirdi, real layihədə isə lokatorlar test siniflərində idi.
+
 ## 0.5.7 (2026-12-08)
 
 **Skill dəyişiklikləri** (`write`, kod dəyişməyib)
