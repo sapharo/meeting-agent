@@ -4,7 +4,7 @@ Lokal Claude Code üçün QA köməkçisi. Testlərinizi tapır, işə salır, n
 - Əsas stack: **Gauge, Maven, Selenium**.
 - Bunlar da tanınır: JUnit/TestNG, Gradle, pytest, npm.
 
-> **Status:** plugin-in infrastrukturu və qorumaları avtomatik testlərlə yoxlanılıb. Skill-lər real layihədə başdan sona (e2e) hələ yoxlanılmayıb. İlk istifadədə nəticəyə diqqətlə baxın və problemi bildirin.
+> **Status:** plugin-in qorumaları avtomatik testlərlə yoxlanılıb. `run` və `write` real Maven + TestNG + Selenium layihəsində başdan sona (e2e) yoxlanılıb (0.5.3–0.5.9). Gauge layihəsində e2e və `meeting` hələ yoxlanmayıb. Problem görsəniz, bildirin.
 
 ## Nə lazımdır
 

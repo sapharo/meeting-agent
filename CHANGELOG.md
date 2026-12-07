@@ -6,6 +6,16 @@ Format: hər buraxılış üçün nə dəyişdi, xüsusilə **davranış dəyiş
 - 0.2.0 və 0.3.0: [2026-12-04-qa-agent-0.2-0.3.md](docs/changes/2026-12-04-qa-agent-0.2-0.3.md)
 - 0.4.0: [2026-12-04-qa-agent-0.4.md](docs/changes/2026-12-04-qa-agent-0.4.md)
 - 0.5.0, 0.5.1 və 0.5.2: [2026-12-05-qa-agent-0.5.md](docs/changes/2026-12-05-qa-agent-0.5.md)
+- 0.5.3–0.5.9 (ilk e2e və review): [2026-12-08-qa-agent-0.5.3-0.5.9.md](docs/changes/2026-12-08-qa-agent-0.5.3-0.5.9.md)
+
+## 0.5.9 (2026-12-08)
+
+0.5.8-in review-u.
+
+**Düzəlişlər** (review)
+- **`git ls-files -o` icazəlidir.** `-o` bütün git əmrlərində `--output` (fayl yazır) sayılıb bloklanırdı, `ls-files`-da isə `--others`-dir. Başqa əmrlərdə `-o` əvvəlki kimi bloklanır.
+- Skill təsvirlərinə ingilis və rus açar sözləri əlavə olundu: ingiliscə və ya rusca yazan QA üçün skill avtomatik seçilsin.
+- README və ARCHITECTURE-də e2e statusu yeniləndi, 0.5.3–0.5.9 üçün iş hesabatı yazıldı.
 
 ## 0.5.8 (2026-12-08)
 

@@ -139,6 +139,15 @@ class TestSkills(unittest.TestCase):
                 _, body = frontmatter(path)
                 self.assertIn("müəllif sətri əlavə etmə", body)
 
+    def test_description_has_english_keywords(self):
+        # review 0.5.8: ingiliscə və ya rusca yazan QA üçün skill avtomatik seçilsin
+        keywords = {"run": ("run tests", "failed tests"), "write": ("write test", "fix test")}
+        for name, words in keywords.items():
+            meta, _ = frontmatter(PLUGIN_DIR / "skills" / name / "SKILL.md")
+            for word in words:
+                with self.subTest(skill=name, word=word):
+                    self.assertIn(word, meta.get("description", "").lower())
+
     def test_meeting_is_manual_only(self):
         meta, _ = frontmatter(PLUGIN_DIR / "skills" / "meeting" / "SKILL.md")
         self.assertEqual(meta.get("disable-model-invocation"), "true")

@@ -291,7 +291,9 @@ function gitReason(args: string[]): string | undefined {
   if (sub === '--version' && rest.length === 0) return undefined
   if (sub === undefined || !READ_ONLY_GIT.has(sub)) return `git ${sub ?? ''}: yalnız oxuyan əmrlər`.trim()
   for (const arg of rest) {
-    if (GIT_FORBIDDEN_ARG.test(arg)) return `git ${sub} ${arg}`
+    // ls-files-da -o --others-dir (izlənməyən fayl adları); başqa əmrlərdə -o --output-dur və fayl yazır
+    const lsFilesOthers = sub === 'ls-files' && arg === '-o'
+    if (!lsFilesOthers && GIT_FORBIDDEN_ARG.test(arg)) return `git ${sub} ${arg}`
     if (gitPaths(arg).some(p => isSecret(p))) return `git ${sub}: sirr faylı (${arg})`
     if (sub === 'branch' && !GIT_BRANCH_OK.test(arg)) return 'git branch yalnız siyahı üçün'
   }

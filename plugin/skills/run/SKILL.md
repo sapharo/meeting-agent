@@ -1,6 +1,6 @@
 ---
 name: run
-description: QA testlərini tapır, işə salır və nəticəni izah edir (Gauge, Maven, Selenium, JUnit/TestNG, Gradle, npm, pytest). İstifadəçi testləri işə salmaq, müəyyən tag, spec və ya testi işlətmək, uğursuz testlərin səbəbini öyrənmək istəyəndə işlət.
+description: QA testlərini tapır, işə salır və nəticəni izah edir (Gauge, Maven, Selenium, JUnit/TestNG, Gradle, npm, pytest). İstifadəçi testləri işə salmaq, müəyyən tag, spec və ya testi işlətmək, uğursuz testlərin səbəbini öyrənmək istəyəndə işlət. English: run tests, rerun failed tests, explain test results. Русский: запустить тесты, разобрать упавшие тесты.
 argument-hint: "[filtr: tag, spec faylı, test sinfi və ya failed]"
 allowed-tools: mcp__qa-agent__qa_detect, Read, Glob, Grep
 ---

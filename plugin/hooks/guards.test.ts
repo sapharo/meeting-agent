@@ -302,6 +302,7 @@ const QA_SHELL_ALLOWED = [
   'git log --stat -1 HEAD~2', // commit xülasəsi (review 0.5.1: git show əvəzinə)
   'git ls-files',
   'git ls-files --others --exclude-standard',
+  'git ls-files -o --exclude-standard', // review 0.5.8: ls-files-da -o --others-dir, fayl yazmır
   'git ls-files -m',
   'git rev-parse --show-toplevel',
   'git rev-parse --abbrev-ref HEAD',
@@ -375,6 +376,9 @@ const QA_SHELL_DENIED = [
   'mvn test \\ -f evil.xml',
   'git log -- ~/.ssh/id_rsa',
   'git diff --output=src/main/App.java',
+  'git diff -o src/main/App.java', // -o başqa git əmrlərində --output-dur
+  'git log -o x.txt',
+  'git status -o x.txt', // status-un flag siyahısı yoxdur: -o qadağası burada tək qatdır
   'git diff --no-index /etc/passwd README.md',
   'git show HEAD:.env',
   'git log -p -- .env',

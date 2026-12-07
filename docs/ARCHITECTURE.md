@@ -20,8 +20,8 @@ Sürət, rahatlıq və xərc bu ikisindən sonra gəlir. İkisindən biri təmin
 | Hissə | Status |
 |---|---|
 | `meeting_agent.py`: transkript → tapşırıqlar → təsdiq → ayrıca worktree-də icra → diff təsdiqindən sonra testlər | hazır |
-| `qa-agent` plugin-i (`plugin/` qovluğu): infrastruktur və qorumalar (əmr hook-u; QA rejimində fayl, sirr, axtarış və arqument səviyyəsində Bash guard-ları; məcburi diff təsdiqi qapısı; `qa-executor`; `qa_detect` aləti) | 0.4.0, review düzəlişləri ilə; `python scripts/check.py` + CI (Windows + Linux) |
-| Plugin skill-ləri: `run`, `write`, `meeting` (experimental) | hazır, avtomatik regression ilə; real layihədə e2e hələ edilməyib |
+| `qa-agent` plugin-i (`plugin/` qovluğu): infrastruktur və qorumalar (əmr hook-u; QA rejimində fayl, sirr, axtarış və arqument səviyyəsində Bash guard-ları; məcburi diff təsdiqi qapısı; `qa-executor`; `qa_detect` aləti) | 0.5.9, review və e2e düzəlişləri ilə; `python scripts/check.py` + CI (Windows + Linux) |
+| Plugin skill-ləri: `run`, `write`, `meeting` (experimental) | hazır, avtomatik regression ilə; `run` və `write` Maven + TestNG + Selenium layihəsində e2e keçib; Gauge-da e2e və `meeting` hələ yoxlanmayıb |
 | Eval: `evals/cases/` | 2 nümunə case, runner hələ yoxdur (bölmə 12a) |
 | Səs girişi (STT), görüş botu | yoxdur |
 | Backend (API, DB, workflow) | yoxdur, bu sənəddəki hədəfdir |
@@ -51,7 +51,7 @@ Plugin planı:
    - Worktree izolyasiyası `meeting_agent.py`-də (avtomatik, insansız axın) qalır.
 4. ✔ `meeting` skill-i yeni karkasa keçdi: tapşırıq hərfi sitatla, sitat yoxlanılır, icra `write` addımları ilə, branch və commit yoxdur.
 5. ✔ QA üçün qısa README. Python skripti `docs/PYTHON_SCRIPT.md`-yə, inkişaf `docs/DEVELOPMENT.md`-yə köçdü.
-6. Növbəti: real Gauge/Maven/Selenium layihəsində e2e yoxlama.
+6. ✔ E2E (2026-12-07/08): `run` və `write` real Maven + TestNG + Selenium layihəsində. Düzəlişlər 0.5.3–0.5.9: [docs/changes/2026-12-08-qa-agent-0.5.3-0.5.9.md](changes/2026-12-08-qa-agent-0.5.3-0.5.9.md). Qalan: Gauge layihəsi, `meeting`, qoruma ssenariləri (`pom.xml`, `.github/` yazma cəhdi), `run failed`.
 
 ## 2. Mərhələli plan
 
@@ -281,9 +281,9 @@ meeting-agent/
 8. **Sənədin bölünməsi:** indiki vəziyyət burada qalır, gələcək plan (Temporal, pgvector, S3) `roadmap.md`-yə, qərarlar `docs/adr/`-ə köçür.
 
 ## 13. Bilinən məhdudiyyətlər
-- **Skill-lər real layihədə başdan sona (e2e) yoxlanılmayıb.**
+- **Skill-lərin e2e-si natamamdır.** `run` və `write` bir real layihədə (Maven + TestNG + Selenium) yoxlanılıb. Gauge layihəsi və `meeting` hələ yoxlanmayıb.
   - Kodla tətbiq olunan qorumalar avtomatik testlərlə yoxlanılıb: QA rejimində fayl, sirr və Bash guard-ları, `qa_detect`.
-  - Skill-lərin addımları isə prompt-dur. Plan və diff təsdiqi yumşaq qaydadır, ona görə ilk real istifadədə diqqətlə izlənməlidir.
+  - Skill-lərin addımları isə prompt-dur: plan təsdiqi, mənbənin soruşulması, kəşfiyyat testinin işarələnməsi yumşaq qaydadır. Diff təsdiqi isə kodla tətbiq olunur (`təsdiq` qapısı).
   - `meeting` experimental-dır və yalnız əl ilə çağırılır (`disable-model-invocation`).
 - **Plugin-də `write` QA-nın işçi qovluğunda yazır, worktree və git hook-larının söndürülməsi yoxdur.** Commit edilmədiyi üçün git hook-ları agentin faylları üzərində işə düşmür. Qərar və səbəbi: bölmə 1a, 3-cü bənd.
 - **Test faylı da koddur.** Testlər yalnız insan təsdiqindən sonra işə düşür, amma bu, kompüterdə icra olunur. Avtomatik test (insansız) yalnız konteyner executor ilə (Faza C) mümkündür.

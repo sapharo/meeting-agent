@@ -1,6 +1,6 @@
 ---
 name: write
-description: Yeni avtomatlaşdırılmış test yazır və ya qırılan testi düzəldir (Gauge spec və Java addımları, Selenium Page Object, JUnit/TestNG, pytest). Yalnız test fayllarını dəyişir, əvvəl planı, sonra diff-i göstərir və təsdiqdən sonra yeni testləri işə salır. İstifadəçi test yazmaq, ssenarini avtomatlaşdırmaq və ya testi düzəltmək istəyəndə işlət.
+description: Yeni avtomatlaşdırılmış test yazır və ya qırılan testi düzəldir (Gauge spec və Java addımları, Selenium Page Object, JUnit/TestNG, pytest). Yalnız test fayllarını dəyişir, əvvəl planı, sonra diff-i göstərir və təsdiqdən sonra yeni testləri işə salır. İstifadəçi test yazmaq, ssenarini avtomatlaşdırmaq və ya testi düzəltmək istəyəndə işlət. English: write test, automate a test case, fix test. Русский: написать автотест, автоматизировать тест-кейс, починить тест.
 argument-hint: "<ssenari və ya düzəldiləcək test>"
 allowed-tools: mcp__qa-agent__qa_detect, Read, Glob, Grep
 ---
