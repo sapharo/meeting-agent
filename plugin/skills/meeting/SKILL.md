@@ -20,6 +20,7 @@ Transkript faylı: `$ARGUMENTS`. Boşdursa, istifadəçidən faylın yolunu soru
 - **Təhlükəli tapşırıqlar icra olunmur,** yalnız siyahıda göstərilir. Təhlükəli sayılır: silmə, prod mühiti, deploy, push/merge, sirr və şifrə dəyərləri, verilənlər bazası dəyişikliyi.
 - Bu skill yalnız test yazmaq və ya dəyişmək tapşırıqlarını icra edir. Başqa işlər üçün istifadəçiyə uyğun skill-i təklif et (`/qa-agent:run` və s.).
 - İstifadəçi təsdiq etmədən heç bir faylı dəyişmə və heç bir əmri işə salma. Commit, push və deploy etmə.
+- Bütün cavabları və aralıq mesajları istifadəçinin yazdığı dildə yaz (Azərbaycan, ingilis, rus...). Sitatlar transkriptin öz dilində qalır. Təsdiq sözü istisnadır: plugin yalnız `təsdiq` sözünü qəbul edir.
 
 ## 1. Tapşırıqları çıxar
 

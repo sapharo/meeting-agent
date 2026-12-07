@@ -15,6 +15,7 @@ Ssenari: `$ARGUMENTS`. Boşdursa, istifadəçidən soruş.
   - yalnız test yollarına yazmaq olar: `tests/`, `test/` (məs. `src/test/java`), `specs/`, `spec/`, `__tests__/`, `*.spec`, `*.spec.*`, `*.test.*`, `*_test.*`, `test_*.py`;
   - məhsul kodu, `pom.xml` və digər manifestlər, konfiqurasiya, `.env` və layihədən kənar yollar bloklanır;
   - Bash yalnız test runner-ləri və yalnız-oxuyan git əmrləri üçündür.
+- Bütün cavabları və aralıq mesajları istifadəçinin yazdığı dildə yaz (Azərbaycan, ingilis, rus...). Təsdiq sözü istisnadır: plugin yalnız `təsdiq` sözünü qəbul edir, istifadəçiyə məhz onu yazmağı de.
 - Git əmrlərini tək-tək işlət: hər Bash çağırışında bir əmr, `|`, `&&` və `;` olmadan. Birləşdirilmiş əmr bloklanır. Branch-ları və ya köhnə commit-ləri müqayisə etmək (`git diff <branch1> <branch2>`) də bloklanır: bu lazımdırsa, istifadəçiyə öz terminalında işlətməyi təklif et.
 - Bloklansan, başqa yol axtarma: yolu dəyişməyə və ya faylı başqa üsulla yazmağa cəhd etmə. Səbəbi istifadəçiyə de.
 - Faylları yalnız `Write`/`Edit` ilə dəyiş (və ya `qa-executor` ilə). Heç vaxt shell ilə fayl yaratma və dəyişmə.
@@ -34,10 +35,21 @@ Ssenari: `$ARGUMENTS`. Boşdursa, istifadəçidən soruş.
   - **JUnit/TestNG/pytest:** adlandırma, annotasiyalar, fixture-lər.
 - `git status --porcelain` ilə yoxla: dəyişəcək fayllarda istifadəçinin commit edilməmiş işi varsa, bunu de və razılıq al.
 
+### Testin növü: gözlənilən nəticə haradan gəlir
+
+- **Tələbə əsaslanan:** gözlənilən nəticə tələbdən, ticket-dən və ya spesifikasiyadan gəlir. Testin üstündə şərhlə mənbəni göstər (ticket açarı, sənəd). Bu, adi regression testidir.
+- **Kəşfiyyat (exploratory):** tələb yoxdur, gözlənilən nəticə risk fərziyyəsidir. İstifadəçiyə bunun kəşfiyyat testi olduğunu de. Test:
+  - layihənin qrup/tag mexanizmi ilə işarələnir: TestNG `@Test(groups = "exploratory")`, JUnit 5 `@Tag("exploratory")`, Gauge spec və ya ssenari tag-i `exploratory`, pytest `@pytest.mark.exploratory`. pytest marker-i qeydiyyatda deyilsə, istifadəçiyə onu `pytest.ini`-yə özünün əlavə etməsini de;
+  - üstündə şərh olur: `Kəşfiyyat: tələb yoxdur. Risk: <nə səhv gedə bilər>`;
+  - assert riski ifadə edir: düzgün və ya təhlükəsiz davranışı yoxlayır ("cəld iki klik dublikat yaratmamalıdır"), saytın indiki davranışının təxminini yox ("iki klik iki qeyd yaradır"). İndiki davranışı sadəcə qeyd edən test heç nəyi yoxlamır;
+  - adi dəstdən və CI-dan kənarda qalır. Agent CI fayllarını, `pom.xml`-i və `testng.xml`-i dəyişə bilmir, ona görə istifadəçiyə istisna əmrini de: Maven `-DexcludedGroups=exploratory`, Gauge `--tags "!exploratory"`, pytest `-m "not exploratory"`.
+- Tələb sonradan təsdiqlənəndə test adi testə çevrilir: qrup götürülür, mənbə şərhə yazılır.
+
 ## 2. Plan və təsdiq
 
 İstifadəçiyə göstər:
 - yaradılacaq və dəyişəcək fayllar (tam yol);
+- hər testin növü (tələbə əsaslanan və ya kəşfiyyat) və kəşfiyyat testləri üçün risk;
 - ssenarinin addımları;
 - təkrar istifadə olunan step-lər və Page Object-lər, yeni lazım olanlar.
 
@@ -70,5 +82,5 @@ Yeni asılılıq (`pom.xml`) və ya konfiqurasiya dəyişikliyi lazımdırsa, on
 - Yekun hesabat:
   - dəyişən fayllar;
   - işlədilən dəqiq əmr;
-  - test nəticəsi;
+  - test nəticəsi. Kəşfiyyat testlərinin nəticəsini ayrıca ver: keçən test "risk indi baş vermədi" deməkdir, davranışın doğru olduğunu sübut etmir; uğursuz test tapıntıdır (bug namizədi və ya məhsul sahibinə tələb sualı);
   - növbəti addım: istifadəçi diff-i yoxlayıb özü commit edir.

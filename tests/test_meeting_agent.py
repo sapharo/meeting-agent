@@ -949,8 +949,9 @@ class TestGitHooksOff(TempDirCase):
 class TestSafe(unittest.TestCase):
     def test_invisible_and_line_separators(self):
         # review: görünməz və sətir ayıran Unicode simvolları da saxta mətn göstərə bilər
-        for ch in ["​", "‌", "‍", " ", " ", "﻿", "؜",
-                   "᠎", "⁠", "⁤", "￹", "￻"]:
+        # escape ilə yazılıb: redaktor U+2028/U+2029-u faylı saxlayanda silə bilər
+        for ch in ["\u200b", "\u200c", "\u200d", "\u2028", "\u2029", "\ufeff",
+                   "\u061c", "\u180e", "\u2060", "\u2064", "\ufff9", "\ufffb"]:
             with self.subTest(ch=hex(ord(ch))):
                 self.assertEqual(ma.safe(f"a{ch}b"), "a?b")
 

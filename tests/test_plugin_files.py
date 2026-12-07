@@ -94,6 +94,25 @@ class TestSkills(unittest.TestCase):
         plan = body.split("## 2. Plan və təsdiq", 1)[1].split("## 3.", 1)[0]
         self.assertIn("yenilənmiş planı", plan)
 
+    def test_reply_in_user_language(self):
+        # e2e 0.5.5: aralıq mesajlar ingiliscə idi; QA az, en və ya ru dilində yaza bilər
+        for path in SKILLS:
+            with self.subTest(skill=path.parent.name):
+                _, body = frontmatter(path)
+                self.assertIn("istifadəçinin yazdığı dildə", body)
+
+    def test_exploratory_tests_are_separated(self):
+        # e2e 0.5.5: tələbsiz testlər adi testlərlə qarışırdı, keçən fərziyyə "doğrudur" kimi təqdim olunurdu
+        _, write = frontmatter(PLUGIN_DIR / "skills" / "write" / "SKILL.md")
+        for text in ('groups = "exploratory"', '@Tag("exploratory")', "-DexcludedGroups=exploratory",
+                     '--tags "!exploratory"', '-m "not exploratory"', "riski ifadə edir"):
+            with self.subTest(text=text):
+                self.assertIn(text, write)
+        _, run = frontmatter(PLUGIN_DIR / "skills" / "run" / "SKILL.md")
+        report = run.split("## 4. Nəticəni təhlil et", 1)[1]
+        self.assertIn("exploratory", report)
+        self.assertIn("davranışın doğru olduğunu sübut etmir", report)
+
     def test_meeting_is_manual_only(self):
         meta, _ = frontmatter(PLUGIN_DIR / "skills" / "meeting" / "SKILL.md")
         self.assertEqual(meta.get("disable-model-invocation"), "true")

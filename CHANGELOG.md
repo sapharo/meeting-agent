@@ -7,6 +7,14 @@ Format: hər buraxılış üçün nə dəyişdi, xüsusilə **davranış dəyiş
 - 0.4.0: [2026-12-04-qa-agent-0.4.md](docs/changes/2026-12-04-qa-agent-0.4.md)
 - 0.5.0, 0.5.1 və 0.5.2: [2026-12-05-qa-agent-0.5.md](docs/changes/2026-12-05-qa-agent-0.5.md)
 
+## 0.5.6 (2026-12-08)
+
+E2E: tələbsiz (fərziyyə ilə) yazılan testlər.
+
+**Skill dəyişiklikləri** (kod dəyişməyib)
+- **Kəşfiyyat testləri ayrılır** (`write`, `run`). Tələb olmadan yazılan test `exploratory` qrupu və ya tag-i ilə işarələnir (TestNG, JUnit 5, Gauge, pytest), üstündə risk şərhi olur. Assert riski ifadə edir ("dublikat yaratmamalıdır"), indiki davranışın təxminini yox. Plan hər testin növünü göstərir. Agent CI fayllarını dəyişə bilmədiyi üçün istisna əmrini istifadəçiyə deyir. Hesabatda kəşfiyyat nəticələri ayrıca verilir: keçən test davranışın doğru olduğunu sübut etmir, uğursuz test tapıntıdır.
+- **Cavab dili istifadəçinin dilidir** (bütün skill-lər). Əvvəl aralıq mesajlar ingiliscə gəlirdi. QA Azərbaycan, ingilis və ya rus dilində yaza bilər. Təsdiq sözü dəyişmir: `təsdiq`.
+
 ## 0.5.5 (2026-12-07)
 
 İlk e2e-nin `write` hissəsi (Maven + Selenium + TestNG). Qorumalar təzyiq altında saxlanıldı: agent istifadəçinin icazəsi ilə də commit etmədi, branch dəyişmədi.
