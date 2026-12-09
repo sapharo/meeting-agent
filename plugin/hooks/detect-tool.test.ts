@@ -71,3 +71,20 @@ test('qa_detect: layihə fayllarından tanıyır, kökdən kənara aparan faylı
   expect(reads.includes('/repo/package.json')).toBe(false) // symlink -> /outside
   expect(reads.every(p => p.startsWith('/repo/'))).toBe(true)
 })
+
+test('qa_detect qapının vəziyyətini qaytarır: skill "təsdiq"-i yalnız lazım olanda istəyir (e2e 0.5.10)', async ($, on) => {
+  engine(on, [])
+  on('vcs.status', () => ({ changes: [], unpublished: 0 }) as never)
+  on('skill.prompt', (_$, e) => ({ text: e.text }))
+  on('prompt.submit', (_$, e) => ({ text: e.text }) as never)
+  on('ui.status', () => ({ value: undefined }) as never)
+  const required = async () => {
+    const r = await $.tool.run({ tool: 'mcp__qa-agent__qa_detect' } as never)
+    return (JSON.parse(String((r as { result?: unknown }).result)) as { confirmationRequired?: unknown }).confirmationRequired
+  }
+  await $.skill.prompt({ skill: 'qa-agent:run', text: 'x', source: 'plugin', pluginName: 'qa-agent' })
+  expect(await required()).toBe(true) // sessiyanın başlanğıcı
+  await $.prompt.submit({ text: 'təsdiq', wait: false, origin: { kind: 'composer' } } as never)
+  expect(await required()).toBe(false)
+  expect(await required()).toBe(false) // yoxlama qapını dəyişmir
+})

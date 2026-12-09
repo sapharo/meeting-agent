@@ -40,9 +40,12 @@ Filtr: `$ARGUMENTS`. Boşdursa, bütün testlər.
 
 ## 3. İşə sal
 
-Plugin sessiyada testləri ilk dəfə işə salmazdan əvvəl, eləcə də agent hər dəfə fayl yazandan sonra, istifadəçinin ayrıca `təsdiq` mesajını tələb edir. Səbəb: repo-da əvvəlki sessiyadan qalmış, təsdiqlənməmiş test kodu ola bilər. Ona görə:
+Testlər repo-dakı commit olunmamış kodu icra edir. Plugin testləri istifadəçinin ayrıca `təsdiq` mesajı ilə buraxır və təsdiq anındakı vəziyyəti yadda saxlayır. Yeni təsdiq bu hallarda lazımdır: sessiyada ilk işə salma, agent fayl yazandan sonra, təsdiqdən sonra repo-da hər hansı dəyişiklik olanda (kim etdisə: agent, istifadəçi, IDE). Ona görə həmişə:
 - `git status --porcelain` və `git diff --stat` göstər. Commit olunmamış test faylları varsa, onların `git diff`-ini də göstər. Repo təmizdirsə, bunu de.
-- İstifadəçiyə de: "Testlər bu kodu icra edəcək. İşə salmaq üçün ayrıca mesajda yalnız `təsdiq` yazın." Cavabı gözlə. Təsdiqi seçim sualı ilə istəmə, çünki seçim düyməsi qapını açmır.
+- `qa_detect`-in `confirmationRequired` sahəsinə bax. Bu sahəni təzə yoxlamaq üçün `qa_detect`-i işə salmadan dərhal əvvəl yenidən çağır.
+  - `true`: istifadəçiyə de: "Testlər bu kodu icra edəcək. İşə salmaq üçün ayrıca mesajda yalnız `təsdiq` yazın." Cavabı gözlə. Təsdiqi seçim sualı ilə istəmə, çünki seçim düyməsi qapını açmır.
+  - `false`: son təsdiqdən sonra repo dəyişməyib. `təsdiq` istəmə, diff-i və əmri göstər və işə sal.
+- **`təsdiq` istəmisənsə, yalnız `təsdiq` sözü ilə davam et.** "bəli", "ok", "run et", "işə sal" və ya başqa cavab gəlsə, testi işə salma: təsdiqin nə üçün lazım olduğunu bir cümlə ilə de və yenidən yalnız `təsdiq` yazmağı xahiş et. Dediyinlə etdiyin fərqlənməməlidir.
 
 Sonra əmri Bash ilə işə sal. Claude Code icazə soruşacaq, istifadəçi əmri görüb təsdiqləyir.
 - **Bütün dəst, Selenium/UI testləri və ya bir neçə dəqiqədən uzun çəkə biləcək hər şey arxa planda işə salınır** (`run_in_background: true`). Bash-in gözləmə limiti 10 dəqiqədir, limitdən keçən əmr yarıda kəsilir. İstifadəçiyə testlərin arxa planda işlədiyini de. Bitmə bildirişini gözlə, çıxışı təkrar-təkrar yoxlama.

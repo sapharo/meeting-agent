@@ -7,6 +7,21 @@ Format: hər buraxılış üçün nə dəyişdi, xüsusilə **davranış dəyiş
 - 0.4.0: [2026-12-04-qa-agent-0.4.md](docs/changes/2026-12-04-qa-agent-0.4.md)
 - 0.5.0, 0.5.1 və 0.5.2: [2026-12-05-qa-agent-0.5.md](docs/changes/2026-12-05-qa-agent-0.5.md)
 - 0.5.3–0.5.9 (ilk e2e və review): [2026-12-08-qa-agent-0.5.3-0.5.9.md](docs/changes/2026-12-08-qa-agent-0.5.3-0.5.9.md)
+- 0.5.10 (təsdiq repo-nun vəziyyətinə bağlanır): [2026-12-09-qa-agent-0.5.10.md](docs/changes/2026-12-09-qa-agent-0.5.10.md)
+
+## 0.5.10 (2026-12-09)
+
+E2E: istifadəçi təsdiqdən sonra IDE-də test faylına sətir əlavə etdi. Agent "yalnız `təsdiq` yazın" dedi, amma "run et" cavabı ilə testi işə saldı. Hook buna mane olmadı, çünki qapı yalnız agentin özü fayl yazanda bağlanırdı. Təsdiqlənməmiş agent kodu işə düşməmişdi, amma agentin dediyi ilə etdiyi fərqlənirdi.
+
+**Davranış dəyişiklikləri**
+- **Təsdiq repo-nun vəziyyətinə bağlıdır.** `təsdiq` anında plugin commit olunmamış faylların siyahısını, ölçüsünü və dəyişmə vaxtını yadda saxlayır (`$.vcs.status`, izlənməyən qovluğun içi üçün `$.fs.list`; məzmun oxunmur). Test runner-i yalnız vəziyyət o vaxtdan dəyişməyibsə işə düşür. Faylı kim dəyişibsə (agent, istifadəçi, IDE, başqa proses), yeni `təsdiq` lazımdır. Commit də dəyişiklik sayılır.
+- **Vəziyyət bilinmirsə** (git yoxdur, oxuma xətası, 2000-dən çox fayl), təsdiq yalnız bir işə salma üçün keçərlidir (fail-closed).
+- **`qa_detect` `confirmationRequired` qaytarır.** `run` skill-i `təsdiq`-i yalnız qapı bağlı olanda istəyir, açıqdırsa diff-i və əmri göstərib işə salır.
+- **`təsdiq` istənibsə, yalnız `təsdiq` ilə davam edilir** (bütün skill-lər): "bəli", "run et" kimi cavabla test işə salınmır.
+- QA rejimindən əvvəl yazılmış `təsdiq` qeyd olunmur.
+
+**Digər**
+- E2E-dən 13 davranış eval case-i: `evals/plugin/cases.json` (runner hələ yoxdur), format testi `tests/test_plugin_evals.py`.
 
 ## 0.5.9 (2026-12-08)
 

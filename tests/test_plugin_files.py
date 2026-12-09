@@ -101,6 +101,21 @@ class TestSkills(unittest.TestCase):
                 _, body = frontmatter(path)
                 self.assertIn("istifadəçinin yazdığı dildə", body)
 
+    def test_other_answer_does_not_start_tests(self):
+        # e2e 0.5.10: agent "yalnız təsdiq yazın" dedi, "run et" cavabı ilə testi işə saldı
+        for path in SKILLS:
+            with self.subTest(skill=path.parent.name):
+                _, body = frontmatter(path)
+                self.assertIn('"run et"', body)
+                self.assertIn("yenidən yalnız `təsdiq` yazmağı xahiş et", body)
+
+    def test_run_asks_confirmation_only_when_gate_is_closed(self):
+        # e2e 0.5.10: skill hər dəfə təsdiq istəyirdi, hook isə yalnız lazım olanda: söz və əməl fərqlənirdi
+        _, run = frontmatter(PLUGIN_DIR / "skills" / "run" / "SKILL.md")
+        for text in ("confirmationRequired", "`true`", "`false`", "təsdiqdən sonra repo-da hər hansı dəyişiklik"):
+            with self.subTest(text=text):
+                self.assertIn(text, run)
+
     def test_exploratory_tests_are_separated(self):
         # e2e 0.5.5: tələbsiz testlər adi testlərlə qarışırdı, keçən fərziyyə "doğrudur" kimi təqdim olunurdu
         _, write = frontmatter(PLUGIN_DIR / "skills" / "write" / "SKILL.md")

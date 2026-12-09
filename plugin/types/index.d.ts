@@ -14,11 +14,19 @@ export type QaAgentQaMode = boolean
  */
 export type QaAgentReviewPending = boolean
 
+/**
+ * İstifadəçinin son "təsdiq" anındakı repo vəziyyəti: commit olunmamış faylların yolu, ölçüsü və
+ * dəyişmə vaxtı (sıralanmış mətn). Testlər yalnız vəziyyət o vaxtdan dəyişməyibsə işə düşür.
+ * "once": vəziyyəti bilmək olmadı, təsdiq yalnız bir işə salma üçün keçərlidir.
+ */
+export type QaAgentConfirmedSnapshot = string
+
 declare module 'claude-code' {
   interface PluginState {
     'qa-agent': {
       qaMode: QaAgentQaMode
       reviewPending: QaAgentReviewPending
+      confirmedSnapshot: QaAgentConfirmedSnapshot
     }
   }
 }

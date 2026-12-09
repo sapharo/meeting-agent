@@ -18,6 +18,13 @@ type $ = EngineInterface
 const QA_MODE = { plugin: 'qa-agent', key: 'qaMode' } as const
 // Agent QA rejimində fayl yazıb, istifadəçi hələ "təsdiq" yazmayıb: test runner-ləri bloklanır
 const REVIEW_PENDING = { plugin: 'qa-agent', key: 'reviewPending' } as const
+// İstifadəçinin "təsdiq" anındakı repo vəziyyəti (commit olunmamış fayllar, ölçü və dəyişmə vaxtı).
+// Testlər yalnız vəziyyət o vaxtdan dəyişməyibsə işə düşür: faylı kim dəyişibsə (agent, istifadəçi,
+// IDE, başqa proses), yeni təsdiq lazımdır.
+const CONFIRMED = { plugin: 'qa-agent', key: 'confirmedSnapshot' } as const
+// Təsdiq anında vəziyyəti bilmək olmadı: təsdiq yalnız növbəti bir işə salma üçün keçərlidir
+const ONCE = 'once'
+const MAX_SNAPSHOT_ENTRIES = 2000
 const CONFIRM_WORD = 'təsdiq'
 const HUMAN_ORIGINS = new Set(['composer', 'bridge', 'sdk'])
 const EXECUTOR = 'qa-executor'
@@ -116,12 +123,88 @@ async function shellDenial($: $, command: string, agentId: string | undefined): 
       'gradle, pytest, npm test) və yalnız-oxuyan git əmrləri üçündür; başqa əmri istifadəçi öz terminalında ' +
       'işlətməli və ya yeni sessiya açmalıdır'
   }
-  if (runsTests(command) && (await $.state.get(REVIEW_PENDING)).value === true) {
-    return 'repo-dakı test kodu bu sessiyada hələ təsdiqlənməyib (agentin yazdıqları və ya əvvəlki ' +
-      'sessiyalardan qalan commit olunmamış dəyişikliklər). Testlər bu kodu icra edir: əvvəl "git status" və ' +
-      `"git diff" ilə dəyişiklikləri göstər və istifadəçidən ayrıca mesajda yalnız "${CONFIRM_WORD}" yazmasını istə`
+  if (runsTests(command) && (await consumeGate($))) {
+    return 'repo-dakı test kodu bu sessiyada hələ təsdiqlənməyib və ya son təsdiqdən sonra dəyişib (agentin, ' +
+      'istifadəçinin və ya başqa prosesin commit olunmamış dəyişiklikləri). Testlər bu kodu icra edir: əvvəl ' +
+      `"git status" və "git diff" ilə dəyişiklikləri göstər və istifadəçidən ayrıca mesajda yalnız "${CONFIRM_WORD}" ` +
+      'yazmasını istə. Başqa cavab ("bəli", "run et") qapını açmır'
   }
   return undefined
+}
+
+const isEnoent = (no: unknown) => ENOENT.test(String((no as Error)?.message))
+
+/**
+ * Repo-nun commit olunmamış vəziyyəti: hər dəyişən faylın yolu, növü, ölçüsü və dəyişmə vaxtı,
+ * sıralanmış mətn kimi. İzlənməyən qovluğun içi gəzilir (git onu bir sətirdə verir); symlink-in
+ * içinə girilmir. Bilmək olmursa (git yoxdur, oxuma xətası, limit) undefined.
+ * Məzmun oxunmur: eyni ölçü və dəyişmə vaxtı ilə yazılmış fayl fərqlənmir (SECURITY.md).
+ */
+async function snapshot($: $, root: string): Promise<string | undefined> {
+  try {
+    const status = await $.vcs.status({ path: root })
+    if (status.changes === undefined) return undefined
+    const lines: string[] = []
+    const full = () => lines.length >= MAX_SNAPSHOT_ENTRIES
+    // qovluğun içi: fayl və symlink-in ölçüsü və vaxtı siyahının özündən, symlink-ə girilmir
+    const walk = async (rel: string, state: string, depth: number): Promise<boolean> => {
+      if (depth > MAX_DEPTH) return false
+      for (const entry of await $.fs.list(`${root}/${rel}`)) {
+        if (full()) return false
+        const path = `${rel}/${entry.name}`
+        if (entry.kind !== 'dir') {
+          lines.push(`${state}\t${path}\t${entry.kind}\t${entry.size}\t${entry.mtimeMs}`)
+          continue
+        }
+        lines.push(`${state}\t${path}\tdir`)
+        if (!(await walk(path, state, depth + 1))) return false
+      }
+      return true
+    }
+    for (const change of status.changes) {
+      if (full()) return undefined
+      const rel = change.path.replace(/\/+$/, '')
+      let stat
+      try {
+        stat = await $.fs.stat(`${root}/${rel}`)
+      } catch (no) {
+        if (!isEnoent(no)) return undefined
+        lines.push(`${change.state}\t${rel}\tgone`)
+        continue
+      }
+      if (stat.kind !== 'dir' || stat.isLink) {
+        lines.push(`${change.state}\t${rel}\t${stat.kind}\t${stat.size}\t${stat.mtimeMs}`)
+        continue
+      }
+      lines.push(`${change.state}\t${rel}\tdir`)
+      if (!(await walk(rel, change.state, 1))) return undefined
+    }
+    return lines.sort().join('\n')
+  } catch {
+    return undefined
+  }
+}
+
+/** Testləri işə salmaq üçün yeni təsdiq lazımdırmı. Vəziyyəti dəyişmir (qa_detect üçün). */
+async function gateClosed($: $): Promise<boolean> {
+  if ((await $.state.get(REVIEW_PENDING)).value !== false) return true
+  const confirmed = (await $.state.get(CONFIRMED)).value
+  if (confirmed === ONCE) return false
+  const root = await projectRoot($)
+  const now = root === undefined ? undefined : await snapshot($, root)
+  return now === undefined || now !== confirmed
+}
+
+/**
+ * Test runner-i işə salmazdan əvvəl: qapı bağlıdırsa true. Açıqdırsa və təsdiq bir dəfəlikdirsə,
+ * qapı bu işə salma ilə bağlanır. Bağlananda REVIEW_PENDING qoyulur ki, sonrakı yoxlamalar da
+ * təsdiq tələb etsin (vəziyyət geri qayıtsa belə).
+ */
+async function consumeGate($: $): Promise<boolean> {
+  const closed = await gateClosed($)
+  const once = !closed && (await $.state.get(CONFIRMED)).value === ONCE
+  if (closed || once) await $.state.set(REVIEW_PENDING, true)
+  return closed
 }
 
 const dirName = (path: string) => path.slice(0, Math.max(path.lastIndexOf('/'), 0))
@@ -269,7 +352,9 @@ export const register: Register = on => {
     if (root === undefined) return { deny: 'Layihə qovluğunu müəyyən etmək olmadı.' }
     // Mühərrik plugin alətinin nəticəsini MCP forması ilə yoxlayır (string, content massivi və ya
     // undefined): obyekt qaytarılsa, alət xəta verir. Ona görə nəticə JSON mətnidir.
-    const text = JSON.stringify(await detect(repoProbe($, root)), null, 2)
+    // Skill "təsdiq"-i yalnız qapı bağlı olanda istəyir; bilinməsə, bağlı sayılır
+    const confirmationRequired = await gateClosed($).catch(() => true)
+    const text = JSON.stringify({ ...(await detect(repoProbe($, root))), confirmationRequired }, null, 2)
     return { result: text, content: [{ type: 'text', text }] }
   })
 
@@ -296,9 +381,15 @@ export const register: Register = on => {
     const fromPerson = HUMAN_ORIGINS.has(e.origin?.kind ?? '')
     const isConfirm = fromPerson && e.isMeta !== true && e.command === undefined &&
       e.text.trim().toLowerCase() === CONFIRM_WORD
-    if (isConfirm && (await $.state.get(REVIEW_PENDING)).value === true) {
+    if (isConfirm && (await $.state.get(QA_MODE)).value === true) {
+      // təsdiqlənən vəziyyət əvvəl yazılır: ikinci addım alınmasa, qapı bağlı qalır
+      const root = await projectRoot($)
+      const state = root === undefined ? undefined : await snapshot($, root)
+      await $.state.set(CONFIRMED, state ?? ONCE)
       await $.state.set(REVIEW_PENDING, false)
-      $.ui.status('QA rejimi: dəyişikliklər təsdiqləndi, testləri işə salmaq olar')
+      $.ui.status(state === undefined
+        ? 'QA rejimi: təsdiqləndi, repo-nun vəziyyəti bilinmir: təsdiq yalnız bir işə salma üçündür'
+        : 'QA rejimi: dəyişikliklər təsdiqləndi, repo dəyişməsə testləri işə salmaq olar')
     }
     return next(e)
   })

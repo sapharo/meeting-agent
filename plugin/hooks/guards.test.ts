@@ -58,7 +58,22 @@ function resolve(path: string): string | undefined {
   return cur === '' ? '/' : cur
 }
 
+/**
+ * Repo-nun commit olunmamış vəziyyəti: vcs.status-un cavabı və həmin fayllar üçün fs.stat/fs.list.
+ * Test onu dəyişir (istifadəçi IDE-də faylı redaktə edir, commit edir və s.).
+ * changes 'unknown' olanda mühərrik vəziyyəti deyə bilmir (git yoxdur və s.).
+ */
+type Vcs = {
+  changes: { path: string; state: string }[] | 'unknown'
+  files: Map<string, { size: number; mtimeMs: number }>
+  dirs: Map<string, { name: string; kind: 'file' | 'dir' | 'other'; size: number; mtimeMs: number }[]>
+  locked?: Set<string> // fs.stat icazə xətası verir
+}
+
+const cleanRepo = (): Vcs => ({ changes: [], files: new Map(), dirs: new Map() })
+
 type Options = {
+  vcs?: Vcs
   agents?: { id: string; type: string }[]
   statError?: string
   cwd?: string
@@ -73,8 +88,17 @@ const SESSION_S1 = { transcriptPath: '/home/qa/.claude/projects/p/s1.jsonl', scr
  * { deny } ilə (real mühərrik kimi " failed: ENOENT" mesajı ilə). tool.call-un sonu "ran"
  * qaytarır, yəni guard icazə veribsə çağırış icra olunur.
  */
-function engine(on: On, { agents = [], statError, cwd = ROOT, sessionInfoError, sessionInfo = SESSION_S1 }: Options = {}) {
+function engine(on: On, { vcs = cleanRepo(), agents = [], statError, cwd = ROOT, sessionInfoError, sessionInfo = SESSION_S1 }: Options = {}) {
   on('session.cwd', () => ({ value: cwd }))
+  on('vcs.status', (_$, e) => {
+    if (vcs.changes === 'unknown') return { unknown: 'not a repository' } as never
+    if (resolve(e.path) !== ROOT) return { unknown: `not the repo root: ${e.path}` } as never
+    return { changes: vcs.changes.map(c => ({ ...c })), unpublished: 0 } as never
+  })
+  on('fs.list', (_$, e) => {
+    const entries = vcs.dirs.get(e.path.replace(/\\/g, '/').replace(/^[A-Za-z]:/, ''))
+    return entries === undefined ? { deny: `fs.list ${e.path} failed: EACCES` } as never : { value: entries } as never
+  })
   on('session.info', () => (sessionInfoError !== undefined ? { deny: sessionInfoError } : { value: sessionInfo }) as never)
   on('fs.exists', (_$, e) => {
     const path = typeof e === 'string' ? e : String((e as { path?: string }).path ?? '')
@@ -83,6 +107,11 @@ function engine(on: On, { agents = [], statError, cwd = ROOT, sessionInfoError, 
   on('agent.list', () => ({ value: agents.map(a => ({ ...a, description: '', status: 'running' })) }) as never)
   on('fs.stat', (_$, e) => {
     if (statError !== undefined) return { deny: statError } as never
+    const key = e.path.replace(/\\/g, '/').replace(/^[A-Za-z]:/, '')
+    if (vcs.locked?.has(key)) return { deny: `fs.stat ${e.path} failed: EACCES` } as never
+    const changed = vcs.files.get(key)
+    if (changed !== undefined) return { value: { kind: 'file', isLink: false, realPath: key, ...changed } } as never
+    if (vcs.dirs.has(key)) return { value: { kind: 'dir', size: 0, mtimeMs: 0, isLink: false, realPath: key } } as never
     const realPath = resolve(e.path)
     if (realPath === undefined) return { deny: `fs.stat ${e.path} failed: ENOENT` } as never
     const isLink = LINKS.has(e.path.replace(/\\/g, '/').replace(/^[A-Za-z]:/, ''))
@@ -632,4 +661,116 @@ test('fail-closed: fayl sistemi yoxlaması xəta verərsə, QA rejimində yazma 
   expect(denied(await write($, '/repo/tests/test_a.py'))).toBe(false) // QA rejimi yox: toxunulmur
   await enableQaMode($)
   expect(denied(await write($, '/repo/tests/test_a.py'))).toBe(true)
+})
+
+test('təsdiqdən sonra repo dəyişsə, testlər yenidən təsdiq tələb edir: kim dəyişibsə (e2e 0.5.10)', async ($, on) => {
+  // e2e: istifadəçi təsdiqdən sonra IDE-də test faylına sətir əlavə etdi, agent "təsdiq" istədi,
+  // amma "run et" cavabı ilə testi işə saldı: qapı açıq qalmışdı, çünki faylı agent yazmamışdı
+  const vcs = cleanRepo()
+  engine(on, { vcs })
+  const bash = (command: string) => $.tool.call({ tool: 'Bash', command })
+  await enableQaMode($, { confirmed: true })
+  expect(denied(await bash('mvn test'))).toBe(false)
+  expect(denied(await bash('mvn test'))).toBe(false) // dəyişiklik yoxdur: təkrar təsdiq lazım deyil
+
+  // istifadəçi (və ya başqa proses) faylı dəyişir, agent heç nə yazmayıb
+  const file = '/repo/src/test/java/BreathingTest.java'
+  vcs.changes = [{ path: 'src/test/java/BreathingTest.java', state: 'modified' }]
+  vcs.files.set(file, { size: 100, mtimeMs: 1000 })
+  expect(denied(await bash('mvn test'))).toBe(true)
+  expect(String((await bash('mvn test')).deny)).toContain('təsdiq')
+  expect(denied(await bash('git diff'))).toBe(false) // diff-i göstərmək olar
+  await confirm($, 'run et')
+  expect(denied(await bash('mvn test'))).toBe(true) // yalnız "təsdiq"
+  await confirm($)
+  expect(denied(await bash('mvn test -Dtest=BreathingTest'))).toBe(false)
+  expect(denied(await bash('mvn test'))).toBe(false)
+
+  // eyni fayl yenidən dəyişir: dəyişmə vaxtı, sonra ölçü
+  vcs.files.set(file, { size: 100, mtimeMs: 2000 })
+  expect(denied(await bash('mvn test'))).toBe(true)
+  await confirm($)
+  expect(denied(await bash('mvn test'))).toBe(false)
+  vcs.files.set(file, { size: 101, mtimeMs: 2000 })
+  expect(denied(await bash('gauge run specs'))).toBe(true)
+  await confirm($)
+
+  // izlənməyən qovluğun içindəki fayl dəyişir (git status qovluğu bir sətirdə verir)
+  vcs.changes = [{ path: 'src/test/java/new/', state: 'untracked' }]
+  vcs.dirs.set('/repo/src/test/java/new', [{ name: 'A.java', kind: 'file', size: 5, mtimeMs: 1 }])
+  expect(denied(await bash('mvn test'))).toBe(true)
+  await confirm($)
+  expect(denied(await bash('mvn test'))).toBe(false)
+  vcs.dirs.set('/repo/src/test/java/new', [{ name: 'A.java', kind: 'file', size: 5, mtimeMs: 2 }])
+  expect(denied(await bash('mvn test'))).toBe(true)
+  await confirm($)
+  vcs.dirs.set('/repo/src/test/java/new', [
+    { name: 'A.java', kind: 'file', size: 5, mtimeMs: 2 }, { name: 'B.java', kind: 'file', size: 1, mtimeMs: 3 }])
+  expect(denied(await bash('mvn test'))).toBe(true)
+  await confirm($)
+
+  // commit və ya geri qaytarma da dəyişiklikdir: təhlükəsiz tərəfə, bir dəfə təsdiq
+  vcs.changes = []
+  expect(denied(await bash('mvn test'))).toBe(true)
+  await confirm($)
+  expect(denied(await bash('mvn test'))).toBe(false)
+})
+
+test('repo-nun vəziyyəti bilinmirsə, təsdiq yalnız bir işə salma üçün keçərlidir (fail-closed)', async ($, on) => {
+  const vcs = cleanRepo()
+  engine(on, { vcs })
+  const bash = (command: string) => $.tool.call({ tool: 'Bash', command })
+  await enableQaMode($)
+  vcs.changes = 'unknown'
+  expect(denied(await bash('mvn test'))).toBe(true)
+  await confirm($)
+  expect(denied(await bash('mvn test'))).toBe(false)
+  expect(denied(await bash('mvn test'))).toBe(true)
+  expect(denied(await bash('mvn test'))).toBe(true)
+  // təsdiq anında bilinməyən vəziyyət sonra bilinsə də, bir dəfəlik qalır
+  vcs.changes = 'unknown'
+  await confirm($)
+  vcs.changes = []
+  expect(denied(await bash('mvn test'))).toBe(false)
+  expect(denied(await bash('mvn test'))).toBe(true)
+  // təsdiq anında bilinən vəziyyət sonra bilinməsə, bloklanır
+  await confirm($)
+  vcs.changes = 'unknown'
+  expect(denied(await bash('mvn test'))).toBe(true)
+  // dəyişən fayl oxunmur (icazə xətası): vəziyyət bilinmir
+  vcs.changes = [{ path: 'src/test/java/Locked.java', state: 'modified' }]
+  vcs.locked = new Set(['/repo/src/test/java/Locked.java'])
+  await confirm($)
+  expect(denied(await bash('mvn test'))).toBe(false)
+  expect(denied(await bash('mvn test'))).toBe(true)
+  // silinmiş fayl isə bilinən vəziyyətdir
+  vcs.changes = [{ path: 'src/test/java/Gone.java', state: 'deleted' }]
+  await confirm($)
+  expect(denied(await bash('mvn test'))).toBe(false)
+  expect(denied(await bash('mvn test'))).toBe(false)
+  // dəyişikliklərin içində oxunmayan qovluq (icazə xətası): vəziyyət bilinmir
+  vcs.changes = [{ path: 'src/test/java/locked/', state: 'untracked' }]
+  vcs.dirs.set('/repo/src/test/java/locked', [{ name: 'deep', kind: 'dir', size: 0, mtimeMs: 0 }])
+  await confirm($)
+  expect(denied(await bash('mvn test'))).toBe(false)
+  expect(denied(await bash('mvn test'))).toBe(true)
+})
+
+test('çox böyük izlənməyən qovluq: snapshot limitdən keçəndə vəziyyət bilinmir sayılır', async ($, on) => {
+  const vcs = cleanRepo()
+  engine(on, { vcs })
+  const bash = (command: string) => $.tool.call({ tool: 'Bash', command })
+  vcs.changes = [{ path: 'huge/', state: 'untracked' }]
+  vcs.dirs.set('/repo/huge', Array.from({ length: 5000 }, (_, i) => ({ name: `f${i}`, kind: 'file' as const, size: 1, mtimeMs: 1 })))
+  await enableQaMode($, { confirmed: true })
+  expect(denied(await bash('mvn test'))).toBe(false)
+  expect(denied(await bash('mvn test'))).toBe(true)
+})
+
+test('təsdiq yalnız QA rejimində qeyd olunur', async ($, on) => {
+  engine(on)
+  const bash = (command: string) => $.tool.call({ tool: 'Bash', command })
+  await confirm($) // QA rejimindən əvvəl yazılmış "təsdiq" sonrakı QA sessiyasında qapını açmır
+  await enableQaMode($)
+  expect(denied(await bash('mvn test'))).toBe(true)
 })

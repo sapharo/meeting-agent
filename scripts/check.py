@@ -34,6 +34,7 @@ DIRECTORY_ONLY = "the plugin directory refuses"
 ALLOWED_CALLS = {
     "$.agent.list",      # qa-executor subagent-ini tanımaq
     "$.fs.exists",       # qa_detect: fayl varmı
+    "$.fs.list",         # diff qapısı: izlənməyən qovluğun içi (ad, ölçü, vaxt; məzmun yox)
     "$.fs.read",         # qa_detect: sabit adlı konfiqurasiya faylları (512 KB-a qədər)
     "$.fs.stat",         # real yolu (symlink) həll etmək
     "$.session.cwd",     # layihə kökü
@@ -42,6 +43,7 @@ ALLOWED_CALLS = {
     "$.state.set",       # QA rejimi
     "$.tool.register",   # qa_detect alətini elan etmək
     "$.ui.status",       # istifadəçiyə QA rejimini göstərmək
+    "$.vcs.status",      # diff qapısı: təsdiqdən sonra repo dəyişibmi (yalnız oxuyur, git status)
 }
 CALL_RE = re.compile(r"\$\.[a-zA-Z]+\.[a-zA-Z]+")
 

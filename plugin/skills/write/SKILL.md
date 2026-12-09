@@ -83,7 +83,8 @@ Yeni testi daha etibarlı üsulla yalnız istifadəçi razılaşarsa yaz. Razıl
 - `git status --porcelain` və `git diff -- <dəyişən fayllar>` göstər. Yeni faylların tam məzmununu göstər.
 - Plandan kənar fayl dəyişibsə, dayan və istifadəçiyə de.
 - İstifadəçiyə de: "Diff-ə baxın. Testlər bu kompüterdə kod icra edir. İşə salmaq üçün ayrıca mesajda yalnız `təsdiq` yazın." Sonra dayan və cavabı gözlə.
-- Bu qapını plugin kodla tətbiq edir. Agent fayl yazandan sonra test runner-ləri istifadəçinin öz `təsdiq` mesajına qədər bloklanır. Seçim düyməsi və ya başqa sözlə verilən cavab qapını açmır, ona görə təsdiqi seçim sualı ilə istəmə.
+- Bu qapını plugin kodla tətbiq edir. Agent fayl yazandan sonra, eləcə də təsdiqdən sonra repo-da hər hansı dəyişiklik olanda, test runner-ləri istifadəçinin öz `təsdiq` mesajına qədər bloklanır. Seçim düyməsi və ya başqa sözlə verilən cavab qapını açmır, ona görə təsdiqi seçim sualı ilə istəmə.
+- **`təsdiq` istəmisənsə, yalnız `təsdiq` sözü ilə davam et.** "bəli", "ok", "run et" və ya başqa cavab gəlsə, testi işə salma: yenidən yalnız `təsdiq` yazmağı xahiş et.
 
 ## 5. İşə sal və yekun
 
