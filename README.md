@@ -61,7 +61,9 @@ Agent bu ardıcıllıqla işləyir:
 | Test yazır: Gauge spec, Java step-lər, Page Object | `pom.xml`, `package.json`, `.env` və digər konfiqurasiyaya toxunmaq |
 | Bug report qaralaması yazır (söhbətdə) | Prod mühitinə toxunmaq, sirri əmrə və ya testə yazmaq |
 
-Claude Code hər əmr üçün sizdən icazə soruşur. Test yazmazdan əvvəl plan, testləri işə salmazdan əvvəl isə diff göstərilir.
+Adi rejimdə Claude Code hər əmr üçün sizdən icazə soruşur. Test yazmazdan əvvəl plan, testləri işə salmazdan əvvəl isə diff göstərilir.
+
+> **Auto mode-da icazə sualı olmur.** Əmrlər sizə göstərilmədən icra olunur və qoruma yalnız plugin-in hook-larına əsaslanır (QA rejiminin qaydaları və `təsdiq` qapısı). Hook-ların tutmadığı hər şey heç bir insan baxışı olmadan keçir. QA sessiyalarını adi rejimdə işlədin. Ətraflı: [SECURITY.md](SECURITY.md), məhdudiyyət 8.
 
 ## QA rejimi
 

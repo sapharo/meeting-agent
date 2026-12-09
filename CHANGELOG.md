@@ -9,6 +9,12 @@ Format: hər buraxılış üçün nə dəyişdi, xüsusilə **davranış dəyiş
 - 0.5.3–0.5.9 (ilk e2e və review): [2026-12-08-qa-agent-0.5.3-0.5.9.md](docs/changes/2026-12-08-qa-agent-0.5.3-0.5.9.md)
 - 0.5.10 və 0.5.11 (təsdiq repo-nun vəziyyətinə bağlanır): [2026-12-09-qa-agent-0.5.10.md](docs/changes/2026-12-09-qa-agent-0.5.10.md)
 
+## 0.5.12 (2026-12-09)
+
+**Skill dəyişiklikləri** (`run`, `write`, kod dəyişməyib)
+- **Skill-lər Claude Code-un icazə sualına arxalanmır.** Mətn "Claude Code icazə soruşacaq" deyirdi, auto mode-da isə sual olmur. İndi agent işə salmazdan əvvəl tam əmri həmişə mesajda göstərir.
+- SECURITY.md-yə məhdudiyyət 8, README-yə xəbərdarlıq əlavə olundu: auto mode-da qoruma yalnız hook-lara və `təsdiq` qapısına əsaslanır, QA sessiyalarını adi rejimdə işlətmək tövsiyə olunur.
+
 ## 0.5.11 (2026-12-09)
 
 0.5.10-un review-u.

@@ -88,7 +88,7 @@ Yeni testi daha etibarlı üsulla yalnız istifadəçi razılaşarsa yaz. Razıl
 
 ## 5. İşə sal və yekun
 
-- Yalnız yeni və dəyişən testləri `qa_detect`-in `filters` şablonları ilə işə sal: əmri əvvəlcədən göstər, sonra Bash ilə işə sal. Claude Code icazə soruşacaq.
+- Yalnız yeni və dəyişən testləri `qa_detect`-in `filters` şablonları ilə işə sal: əmri əvvəlcədən göstər, sonra Bash ilə işə sal. Auto mode-da Claude Code icazə soruşmur, ona görə tam əmri həmişə mesajda göstər.
 - Test uğursuzdursa, səbəbini təhlil et: assertion, lokator, gözləmə/flaky, mühit, kompilyasiya. Düzəliş üçün yeni plan təklif et. İstifadəçinin razılığı ilə ən çox iki dəfə təkrar et, sonra dayan və vəziyyəti izah et.
 - Yekun hesabat:
   - dəyişən fayllar;

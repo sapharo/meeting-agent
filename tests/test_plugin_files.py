@@ -116,6 +116,14 @@ class TestSkills(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertIn(text, run)
 
+    def test_permission_prompt_is_not_assumed(self):
+        # auto mode-da Claude Code icazə soruşmur: skill icazə pəncərəsinə arxalanmamalıdır
+        for name in ("run", "write"):
+            with self.subTest(skill=name):
+                _, body = frontmatter(PLUGIN_DIR / "skills" / name / "SKILL.md")
+                self.assertNotIn("Claude Code icazə soruşacaq", body)
+                self.assertIn("Auto mode-da", body)
+
     def test_exploratory_tests_are_separated(self):
         # e2e 0.5.5: tələbsiz testlər adi testlərlə qarışırdı, keçən fərziyyə "doğrudur" kimi təqdim olunurdu
         _, write = frontmatter(PLUGIN_DIR / "skills" / "write" / "SKILL.md")

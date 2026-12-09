@@ -47,7 +47,7 @@ Testlər repo-dakı commit olunmamış kodu icra edir. Plugin testləri istifad�
   - `false`: son təsdiqdən sonra repo dəyişməyib. `təsdiq` istəmə, diff-i və əmri göstər və işə sal.
 - **`təsdiq` istəmisənsə, yalnız `təsdiq` sözü ilə davam et.** "bəli", "ok", "run et", "işə sal" və ya başqa cavab gəlsə, testi işə salma: təsdiqin nə üçün lazım olduğunu bir cümlə ilə de və yenidən yalnız `təsdiq` yazmağı xahiş et. Dediyinlə etdiyin fərqlənməməlidir.
 
-Sonra əmri Bash ilə işə sal. Claude Code icazə soruşacaq, istifadəçi əmri görüb təsdiqləyir.
+Sonra əmri Bash ilə işə sal. Adi rejimdə Claude Code icazə soruşur və istifadəçi əmri görür. Auto mode-da soruşmur, ona görə icazə pəncərəsinə arxalanma: işə salmazdan əvvəl tam əmri həmişə mesajda göstər.
 - **Bütün dəst, Selenium/UI testləri və ya bir neçə dəqiqədən uzun çəkə biləcək hər şey arxa planda işə salınır** (`run_in_background: true`). Bash-in gözləmə limiti 10 dəqiqədir, limitdən keçən əmr yarıda kəsilir. İstifadəçiyə testlərin arxa planda işlədiyini de. Bitmə bildirişini gözlə, çıxışı təkrar-təkrar yoxlama.
 - Qısa, filtrlənmiş işə salma (bir sinif və ya bir spec) adi qaydada, timeout 10 dəqiqəyə qədər.
 - Çıxışın yalnız sonunu və xülasəsini oxu. Uzun çıxışı Claude Code sessiyanın faylına yazır (arxa plan tapşırığının çıxışı da): o faylı Read və ya Grep ilə oxumaq olar.
