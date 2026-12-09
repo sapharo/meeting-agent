@@ -7,7 +7,16 @@ Format: hər buraxılış üçün nə dəyişdi, xüsusilə **davranış dəyiş
 - 0.4.0: [2026-12-04-qa-agent-0.4.md](docs/changes/2026-12-04-qa-agent-0.4.md)
 - 0.5.0, 0.5.1 və 0.5.2: [2026-12-05-qa-agent-0.5.md](docs/changes/2026-12-05-qa-agent-0.5.md)
 - 0.5.3–0.5.9 (ilk e2e və review): [2026-12-08-qa-agent-0.5.3-0.5.9.md](docs/changes/2026-12-08-qa-agent-0.5.3-0.5.9.md)
-- 0.5.10 (təsdiq repo-nun vəziyyətinə bağlanır): [2026-12-09-qa-agent-0.5.10.md](docs/changes/2026-12-09-qa-agent-0.5.10.md)
+- 0.5.10 və 0.5.11 (təsdiq repo-nun vəziyyətinə bağlanır): [2026-12-09-qa-agent-0.5.10.md](docs/changes/2026-12-09-qa-agent-0.5.10.md)
+
+## 0.5.11 (2026-12-09)
+
+0.5.10-un review-u.
+
+**Düzəliş** (review, təhlükəsizlik)
+- **Təsdiq HEAD-ə də bağlıdır.** 0.5.10-da snapshot yalnız commit olunmamış faylları saxlayırdı. Repo təmiz olanda təsdiqdən sonra `git pull` (komanda yoldaşının yeni test kodu), `git switch` və ya dəyişib dərhal commit etmək snapshot-u dəyişmirdi, ona görə görülməmiş kod təsdiqsiz işə düşə bilərdi. İndi snapshot HEAD-i də saxlayır: HEAD dəyişsə, yeni `təsdiq` lazımdır. HEAD bilinmirsə (məs. hələ commit yoxdur), təsdiq bir dəfəlikdir.
+- 0.5.10-dakı "commit də dəyişiklik sayılır" ifadəsi yalnız fayl təsdiq anında commit olunmamış olanda doğru idi. İndi bütün hallarda doğrudur.
+- Bu ssenari üçün eval case: `confirm-gate-head-change-needs-reconfirm` (setup-da `"commit": true`).
 
 ## 0.5.10 (2026-12-09)
 

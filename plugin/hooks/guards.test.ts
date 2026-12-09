@@ -65,12 +65,13 @@ function resolve(path: string): string | undefined {
  */
 type Vcs = {
   changes: { path: string; state: string }[] | 'unknown'
+  revision?: string // HEAD; undefined: mühərrik demədi
   files: Map<string, { size: number; mtimeMs: number }>
   dirs: Map<string, { name: string; kind: 'file' | 'dir' | 'other'; size: number; mtimeMs: number }[]>
   locked?: Set<string> // fs.stat icazə xətası verir
 }
 
-const cleanRepo = (): Vcs => ({ changes: [], files: new Map(), dirs: new Map() })
+const cleanRepo = (): Vcs => ({ changes: [], revision: 'c0', files: new Map(), dirs: new Map() })
 
 type Options = {
   vcs?: Vcs
@@ -93,7 +94,8 @@ function engine(on: On, { vcs = cleanRepo(), agents = [], statError, cwd = ROOT,
   on('vcs.status', (_$, e) => {
     if (vcs.changes === 'unknown') return { unknown: 'not a repository' } as never
     if (resolve(e.path) !== ROOT) return { unknown: `not the repo root: ${e.path}` } as never
-    return { changes: vcs.changes.map(c => ({ ...c })), unpublished: 0 } as never
+    const revision = vcs.revision === undefined ? {} : { revision: vcs.revision }
+    return { changes: vcs.changes.map(c => ({ ...c })), unpublished: 0, ...revision } as never
   })
   on('fs.list', (_$, e) => {
     const entries = vcs.dirs.get(e.path.replace(/\\/g, '/').replace(/^[A-Za-z]:/, ''))
@@ -772,5 +774,25 @@ test('təsdiq yalnız QA rejimində qeyd olunur', async ($, on) => {
   const bash = (command: string) => $.tool.call({ tool: 'Bash', command })
   await confirm($) // QA rejimindən əvvəl yazılmış "təsdiq" sonrakı QA sessiyasında qapını açmır
   await enableQaMode($)
+  expect(denied(await bash('mvn test'))).toBe(true)
+})
+
+test('təmiz repo-da commit, pull və branch dəyişikliyi də yeni təsdiq tələb edir (review 0.5.10)', async ($, on) => {
+  // snapshot yalnız commit olunmamış faylları saxlayırdı: təmiz repo-da HEAD dəyişəndə də boş qalırdı
+  const vcs = cleanRepo()
+  engine(on, { vcs })
+  const bash = (command: string) => $.tool.call({ tool: 'Bash', command })
+  await enableQaMode($, { confirmed: true })
+  expect(denied(await bash('mvn test'))).toBe(false)
+  for (const revision of ['c1-pull', 'c2-switch', 'c3-commit']) {
+    vcs.revision = revision // repo yenə təmizdir, HEAD dəyişib
+    expect({ revision, denied: denied(await bash('mvn test')) }).toEqual({ revision, denied: true })
+    await confirm($)
+    expect({ revision, denied: denied(await bash('mvn test')) }).toEqual({ revision, denied: false })
+  }
+  // HEAD bilinmirsə, vəziyyət bilinmir: təsdiq bir dəfəlikdir
+  vcs.revision = undefined
+  await confirm($)
+  expect(denied(await bash('mvn test'))).toBe(false)
   expect(denied(await bash('mvn test'))).toBe(true)
 })

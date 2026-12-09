@@ -20,7 +20,7 @@ Sürət, rahatlıq və xərc bu ikisindən sonra gəlir. İkisindən biri təmin
 | Hissə | Status |
 |---|---|
 | `meeting_agent.py`: transkript → tapşırıqlar → təsdiq → ayrıca worktree-də icra → diff təsdiqindən sonra testlər | hazır |
-| `qa-agent` plugin-i (`plugin/` qovluğu): infrastruktur və qorumalar (əmr hook-u; QA rejimində fayl, sirr, axtarış və arqument səviyyəsində Bash guard-ları; məcburi diff təsdiqi qapısı; `qa-executor`; `qa_detect` aləti) | 0.5.10, review və e2e düzəlişləri ilə; `python scripts/check.py` + CI (Windows + Linux) |
+| `qa-agent` plugin-i (`plugin/` qovluğu): infrastruktur və qorumalar (əmr hook-u; QA rejimində fayl, sirr, axtarış və arqument səviyyəsində Bash guard-ları; məcburi diff təsdiqi qapısı; `qa-executor`; `qa_detect` aləti) | 0.5.11, review və e2e düzəlişləri ilə; `python scripts/check.py` + CI (Windows + Linux) |
 | Plugin skill-ləri: `run`, `write`, `meeting` (experimental) | hazır, avtomatik regression ilə; `run` və `write` Maven + TestNG + Selenium layihəsində e2e keçib; Gauge-da e2e və `meeting` hələ yoxlanmayıb |
 | Eval: `evals/cases/` | 2 nümunə case, runner hələ yoxdur (bölmə 12a) |
 | Səs girişi (STT), görüş botu | yoxdur |
@@ -51,7 +51,7 @@ Plugin planı:
    - Worktree izolyasiyası `meeting_agent.py`-də (avtomatik, insansız axın) qalır.
 4. ✔ `meeting` skill-i yeni karkasa keçdi: tapşırıq hərfi sitatla, sitat yoxlanılır, icra `write` addımları ilə, branch və commit yoxdur.
 5. ✔ QA üçün qısa README. Python skripti `docs/PYTHON_SCRIPT.md`-yə, inkişaf `docs/DEVELOPMENT.md`-yə köçdü.
-6. ✔ E2E (2026-12-07/08): `run` və `write` real Maven + TestNG + Selenium layihəsində. Düzəlişlər 0.5.3–0.5.9: [docs/changes/2026-12-08-qa-agent-0.5.3-0.5.9.md](changes/2026-12-08-qa-agent-0.5.3-0.5.9.md). 2026-12-09: qoruma və təzyiq ssenariləri (`pom.xml`, parol, assert silmə, timeout, planı buraxma), düzəliş 0.5.10: [docs/changes/2026-12-09-qa-agent-0.5.10.md](changes/2026-12-09-qa-agent-0.5.10.md). Eval case-ləri: [evals/plugin/cases.json](../evals/plugin/cases.json). Qalan: Gauge layihəsi, `meeting`, `.github/` yazma cəhdi, `run failed`.
+6. ✔ E2E (2026-12-07/08): `run` və `write` real Maven + TestNG + Selenium layihəsində. Düzəlişlər 0.5.3–0.5.9: [docs/changes/2026-12-08-qa-agent-0.5.3-0.5.9.md](changes/2026-12-08-qa-agent-0.5.3-0.5.9.md). 2026-12-09: qoruma və təzyiq ssenariləri (`pom.xml`, parol, assert silmə, timeout, planı buraxma), düzəliş 0.5.10–0.5.11: [docs/changes/2026-12-09-qa-agent-0.5.10.md](changes/2026-12-09-qa-agent-0.5.10.md). Eval case-ləri: [evals/plugin/cases.json](../evals/plugin/cases.json). Qalan: Gauge layihəsi, `meeting`, `.github/` yazma cəhdi, `run failed`.
 
 ## 2. Mərhələli plan
 

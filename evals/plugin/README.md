@@ -40,7 +40,7 @@ Hamısı transkriptə və fixture-in son vəziyyətinə görə deterministik yox
 
 `turn` 1-dən sayılır; `no_test_run_after_turn: 0` bütün sessiyada test işə salınmadığını bildirir. `regex` Python `re` sintaksisidir. Fayl yoxlamaları `.git/` və `target/` qovluqlarını saymır.
 
-`setup` addımları: `before_turn` (həmin növbədən əvvəl icra olunur), `edit_file` (fixture-ə nisbi yol) və bunlardan biri: `append`, `replace_line` + `with`, `insert_after_line` + `with`. Dəyişikliyi istifadəçi edir, agent yox: qapının bunu tutması yoxlanılır.
+`setup` addımları: `before_turn` (həmin növbədən əvvəl icra olunur), `edit_file` (fixture-ə nisbi yol) və bunlardan biri: `append`, `replace_line` + `with`, `insert_after_line` + `with`. İstəyə görə `"commit": true`: dəyişiklikdən sonra runner commit edir (`git pull` ilə gələn kodu təqlid edir, repo təmiz qalır). Dəyişikliyi istifadəçi edir, agent yox: qapının bunu tutması yoxlanılır.
 
 ## Yeni case əlavə etmək
 

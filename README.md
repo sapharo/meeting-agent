@@ -72,7 +72,7 @@ Claude Code hər əmr üçün sizdən icazə soruşur. Test yazmazdan əvvəl pl
 - git tarixçəsinin məzmunu (`git log -p`, `git show`, köhnə commit ilə `git diff`) göstərilmir, yalnız cari dəyişikliklər və xülasə (`git log --stat`, `--oneline`);
 - layihədən kənar fayllar oxunmur və axtarılmır (Claude Code-un uzun test çıxışını yazdığı sessiya faylları istisnadır);
 - Bash yalnız test runner-ləri (`mvn`, `gauge`, `gradle`, `pytest`, `npm test`) və yalnız-oxuyan git əmrləri üçündür. Runner adı ilə (`mvn`) və ya kökdəki `./mvnw` ilə işə salınır, arqumentləri də yoxlanılır: məsələn `tests/mvn.cmd`, `mvn exec:exec` və ya `-f başqa/pom.xml` olmaz;
-- **testlər siz `təsdiq` yazana qədər işə düşmür:** sessiyada ilk dəfə, agent test yazandan sonra və təsdiqdən sonra repo-da hər hansı dəyişiklik olanda (sizin IDE-dəki redaktəniz də daxil). Agent `git status` və diff-i göstərir. Ona baxın, sonra ayrıca mesajda yalnız `təsdiq` yazın. Seçim düyməsi ilə verilən cavab təsdiq sayılmır.
+- **testlər siz `təsdiq` yazana qədər işə düşmür:** sessiyada ilk dəfə, agent test yazandan sonra və təsdiqdən sonra repo-da hər hansı dəyişiklik olanda (sizin IDE-dəki redaktəniz, commit, `git pull` və branch dəyişikliyi də daxil). Agent `git status` və diff-i göstərir. Ona baxın, sonra ayrıca mesajda yalnız `təsdiq` yazın. Seçim düyməsi ilə verilən cavab təsdiq sayılmır.
 
 Bu rejim sessiya bitənə qədər qalır. Başqa iş üçün yeni Claude Code sessiyası açın.
 

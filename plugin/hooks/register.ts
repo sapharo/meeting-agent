@@ -135,16 +135,17 @@ async function shellDenial($: $, command: string, agentId: string | undefined): 
 const isEnoent = (no: unknown) => ENOENT.test(String((no as Error)?.message))
 
 /**
- * Repo-nun commit olunmamış vəziyyəti: hər dəyişən faylın yolu, növü, ölçüsü və dəyişmə vaxtı,
- * sıralanmış mətn kimi. İzlənməyən qovluğun içi gəzilir (git onu bir sətirdə verir); symlink-in
- * içinə girilmir. Bilmək olmursa (git yoxdur, oxuma xətası, limit) undefined.
+ * Repo-nun vəziyyəti: HEAD (commit, pull, branch dəyişikliyi təmiz repo-da da görünsün) və hər
+ * commit olunmamış faylın yolu, növü, ölçüsü və dəyişmə vaxtı, sıralanmış mətn kimi. İzlənməyən
+ * qovluğun içi gəzilir (git onu bir sətirdə verir); symlink-in içinə girilmir. Bilmək olmursa
+ * (git yoxdur, HEAD bilinmir, oxuma xətası, limit) undefined.
  * Məzmun oxunmur: eyni ölçü və dəyişmə vaxtı ilə yazılmış fayl fərqlənmir (SECURITY.md).
  */
 async function snapshot($: $, root: string): Promise<string | undefined> {
   try {
     const status = await $.vcs.status({ path: root })
-    if (status.changes === undefined) return undefined
-    const lines: string[] = []
+    if (status.changes === undefined || !status.revision) return undefined
+    const lines: string[] = [`HEAD\t${status.revision}`]
     const full = () => lines.length >= MAX_SNAPSHOT_ENTRIES
     // qovluğun içi: fayl və symlink-in ölçüsü və vaxtı siyahının özündən, symlink-ə girilmir
     const walk = async (rel: string, state: string, depth: number): Promise<boolean> => {
