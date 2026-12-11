@@ -36,5 +36,35 @@ class TestValidateProblems(unittest.TestCase):
         self.assertEqual(check.validate_problems(out), [])
 
 
+class TestParallelPythonTests(unittest.TestCase):
+    """Paralel işləmə regression-u gizlətməməlidir: düşən, işləməyən və az test işlədən qrup problemdir."""
+
+    OK = "....\n----------------------------------------------------------------------\nRan 4 tests in 0.1s\n\nOK\n"
+
+    def test_all_groups_ok(self):
+        self.assertEqual(check.combine({"m.A": 4, "m.B": 1},
+                                       {"m.A": (0, self.OK), "m.B": (0, "Ran 1 test in 0.0s\n\nOK")}), [])
+
+    def test_failed_group(self):
+        problems = check.combine({"m.A": 4}, {"m.A": (1, self.OK.replace("OK", "FAILED (failures=1)"))})
+        self.assertEqual(len(problems), 1)
+        self.assertIn("m.A", problems[0])
+
+    def test_missing_group(self):
+        self.assertEqual(len(check.combine({"m.A": 4, "m.B": 1}, {"m.A": (0, self.OK)})), 1)
+
+    def test_count_mismatch_or_no_summary(self):
+        # məsələn, test adı dəyişib və qrup boş işləyib, və ya çıxış formatı dəyişib
+        for output in ["Ran 3 tests in 0.1s\n\nOK", "Ran 0 tests in 0.0s\n\nNO TESTS RAN", "OK"]:
+            with self.subTest(output=output):
+                self.assertEqual(len(check.combine({"m.A": 4}, {"m.A": (0, output)})), 1)
+
+    def test_groups_cover_every_discovered_test(self):
+        groups = dict(check.test_groups())
+        self.assertEqual(groups[f"{Path(__file__).stem}.TestParallelPythonTests"], 5)
+        total = unittest.TestLoader().discover(str(ROOT / "tests")).countTestCases()
+        self.assertEqual(sum(groups.values()), total)
+
+
 if __name__ == "__main__":
     unittest.main()

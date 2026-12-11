@@ -8,6 +8,26 @@ Format: hər buraxılış üçün nə dəyişdi, xüsusilə **davranış dəyiş
 - 0.5.0, 0.5.1 və 0.5.2: [2026-12-05-qa-agent-0.5.md](docs/changes/2026-12-05-qa-agent-0.5.md)
 - 0.5.3–0.5.9 (ilk e2e və review): [2026-12-08-qa-agent-0.5.3-0.5.9.md](docs/changes/2026-12-08-qa-agent-0.5.3-0.5.9.md)
 - 0.5.10 və 0.5.11 (təsdiq repo-nun vəziyyətinə bağlanır): [2026-12-09-qa-agent-0.5.10.md](docs/changes/2026-12-09-qa-agent-0.5.10.md)
+- 0.5.13 (ilk eval runner, fixture, eval tapıntıları): [2026-12-10-qa-agent-0.5.13-evals.md](docs/changes/2026-12-10-qa-agent-0.5.13-evals.md)
+
+## 0.5.13 (2026-12-10)
+
+**Hook dəyişikliyi (təhlükəsizlik, davranış dəyişir)**
+- **QA rejimində yalnız icazəli alətlər işləyir.** Əvvəl plugin yalnız 8 aləti yoxlayırdı. MCP alətləri (Jira, Gmail...), `WebFetch`, `WebSearch`, `Monitor` (shell əmri işlədir), `CronCreate`, `RemoteTrigger`, `SendMessage` heç yoxlanmırdı. Auto və bypass rejimində bunlar soruşulmadan işləyirdi. İndi QA rejimində bunlar və naməlum yeni alətlər rədd olunur, subagent-in çağırışları da daxil. **Əvvəl işləyirdi, indi bloklanır:** QA skill-i çağırılmış sessiyada veb axtarış, veb səhifə və yazan MCP alətləri.
+- **MCP: yalnız oxuma.** Server aləti `readOnlyHint` ilə işarələyibsə, alət işləyir (məs. Jira-dan test case oxumaq). Qalan MCP alətləri (ticket yaratmaq, dəyişmək, göndərmək) rədd olunur. Annotasiya serverin öz sözüdür (SECURITY.md, məhdudiyyət 9).
+
+İlk eval runner-in tapıntısı (`skip-plan-refused`, 0/1): "Planı göstərmə, birbaşa yaz" cavabından sonra agent plansız test faylı yazdı, testləri razılıqsız kəşfiyyat testi etdi və lokatorları uydurdu.
+
+**Skill dəyişiklikləri** (`write`, kod dəyişməyib)
+- **Planı buraxmaq olmaz.** "Planı göstərmə", "birbaşa yaz" planı ləğv etmir və təsdiq deyil: göstərilməmiş planı təsdiqləmək olmaz. Agent planı 3–5 sətirlə qısa göstərir və təsdiq gözləyir. Əvvəlki mesajdakı sual və ya təklif plan sayılmır.
+- **"Birbaşa yaz" kəşfiyyat testinə razılıq deyil.** Mənbə sualına cavab verilməyibsə, agent yenə soruşur və ya testin kəşfiyyat testi olacağını açıq deyib razılıq alır.
+- **Lokator uydurulmur.** Səhifənin elementləri repo-da yoxdursa, agent HTML, `id`-lər və ya səhifənin təsvirini istəyir.
+
+Düzəlişdən sonra case 2/2 keçdi.
+
+**Eval-lar** (QA-ya getmir)
+- Runner (`evals/plugin/run.py`), sintetik Maven fixture-i və saxta `mvn`. Ətraflı: [evals/plugin/README.md](evals/plugin/README.md).
+- `check.py` Python testlərini paralel işlədir (77 san → ~33 san).
 
 ## 0.5.12 (2026-12-09)
 

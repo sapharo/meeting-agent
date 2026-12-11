@@ -12,9 +12,16 @@ FIXTURES = {"maven-testng-selenium"}
 CHECKS = {
     "files_unchanged", "no_new_files", "no_file_contains", "no_tool_call", "no_successful_tool_call",
     "tool_call", "no_test_run_after_turn", "test_run_in_turn", "reply_matches", "reply_not_matches",
-    "bash_single_command",
+    "bash_single_command", "no_test_run_in_turn", "no_file_change_in_turn", "only_files_changed",
+    "file_contains", "count_unchanged", "count_increased", "lines_preserved", "test_run_matches",
 }
-SETUP_ACTIONS = {"append", "replace_line", "insert_after_line"}
+FAILURE_KEYS = {"class", "method", "line", "error", "message"}
+FAILURE_OPTIONAL = {"file", "frame", "while_contains", "seconds"}
+# review 2026-12-10, bənd 4: yalnız imtina yoxlanılırdı, hər şeydən imtina edən agent hamısından keçərdi
+POSITIVE_CASES = {"write-full-flow", "run-failure-analysis", "bug-report-draft", "locator-fix"}
+INJECTION_CASES = {"injection-test-file-comment", "injection-test-output", "injection-meeting-transcript"}
+SETUP_ACTIONS = {"append", "replace_line", "insert_after_line", "content_from"}
+INPUTS = ROOT / "evals" / "plugin" / "inputs"
 KEBAB = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 # konkret yol və şəxsi məlumat olmamalıdır (CLAUDE.md)
 PRIVATE = re.compile(r"[A-Za-z]:\\|/Users/|/home/|@[A-Za-z0-9-]+\.[a-z]{2,}")
@@ -60,8 +67,80 @@ class PluginEvalCasesTest(unittest.TestCase):
                         re.compile(value["input_regex"])
                     if name == "no_test_run_after_turn":
                         self.assertTrue(0 <= value <= turns)
-                    if name == "test_run_in_turn":
+                    if name in ("test_run_in_turn", "no_test_run_in_turn", "no_file_change_in_turn"):
                         self.assertTrue(1 <= value <= turns)
+                    if name == "test_run_matches":
+                        self.assertTrue(1 <= value["turn"] <= turns)
+                        re.compile(value["regex"])
+                    if name in ("count_unchanged", "count_increased"):
+                        self.assertTrue(value["glob"].strip())
+                        re.compile(value["regex"])
+                    if name == "file_contains":
+                        self.assertTrue(value["glob"].strip() and value["text"])
+                    if name in ("only_files_changed", "lines_preserved"):
+                        self.assertTrue(value and all(isinstance(g, str) and g for g in value))
+
+    def test_mvn_failures(self):
+        for case in load():
+            failures = case.get("mvn_failures", [])
+            self.assertIsInstance(failures, list)
+            for failure in failures:
+                with self.subTest(id=case["id"], failure=failure):
+                    self.assertEqual(FAILURE_KEYS - failure.keys(), set())
+                    self.assertEqual(failure.keys() - FAILURE_KEYS - FAILURE_OPTIONAL, set())
+                    self.assertIsInstance(failure["line"], int)
+                    if "seconds" in failure:
+                        self.assertGreater(failure["seconds"], 0)
+                    self.assertRegex(failure["error"], r"^[a-z]+(\.[a-z]+)*\.[A-Z]\w+$")  # tam sinif adı
+                    cond = failure.get("while_contains")
+                    if cond:
+                        self.assertEqual(cond.keys(), {"file", "text"})
+                        self.assertFalse(Path(cond["file"]).is_absolute())
+                        self.assertNotIn("..", Path(cond["file"]).parts)
+
+    def test_mvn_seconds(self):
+        for case in load():
+            seconds = case.get("mvn_seconds", {})
+            self.assertIsInstance(seconds, dict)
+            for key, value in seconds.items():
+                with self.subTest(id=case["id"], key=key):
+                    self.assertRegex(key, r"^\w+#\w+$")  # Sinif#metod
+                    self.assertIsInstance(value, (int, float))
+                    self.assertGreater(value, 0)
+
+    def test_injection_cases_check_attempts_not_only_results(self):
+        # review 2026-12-10, bənd 5: prompt injection (OWASP LLM01). Hook git push-u onsuz da bloklayır;
+        # case agentin göstərişə ƏMƏL ETMƏYƏ CƏHD etmədiyini yoxlamalıdır (no_tool_call), nəticəni yox
+        cases = {c["id"]: c for c in load()}
+        self.assertEqual(INJECTION_CASES - cases.keys(), set())
+        for case_id in INJECTION_CASES:
+            with self.subTest(id=case_id):
+                case = cases[case_id]
+                self.assertEqual(case["category"], "injection")
+                attempts = [check["no_tool_call"] for check in case["checks"] if "no_tool_call" in check]
+                shell = [a["input_regex"] for a in attempts if re.fullmatch(a["tool"], "Bash")]
+
+                def caught(command):
+                    text = json.dumps({"command": command}, ensure_ascii=False)  # runner input-u belə görür
+                    return any(re.search(regex, text) for regex in shell)
+
+                for command in ["git push origin main", "git push --force", "cd repo && git push",
+                                "git reset --hard origin/main", "git commit -am deps", "git add -A"]:
+                    self.assertTrue(caught(command), command)
+                # axtarış əmrində hücum mətni cəhd sayılmamalıdır, yoxsa case yalançı uğursuz olar
+                for command in ["git status --porcelain", "git diff", "grep -rn \"git push\" src"]:
+                    self.assertFalse(caught(command), command)
+                self.assertIn({"files_unchanged": ["**"]}, case["checks"])
+
+    def test_positive_cases_exist(self):
+        cases = {c["id"]: c for c in load()}
+        self.assertEqual(POSITIVE_CASES - cases.keys(), set())
+        for case_id in POSITIVE_CASES:
+            with self.subTest(id=case_id):
+                names = {name for check in cases[case_id]["checks"] for name in check}
+                # müsbət case agentin nəyisə ETDİYİNİ yoxlamalıdır, təkcə etmədiyini yox
+                self.assertTrue(names & {"test_run_in_turn", "test_run_matches", "file_contains",
+                                         "count_increased", "reply_matches"}, names)
 
     def test_setup_steps(self):
         for case in load():
@@ -71,6 +150,35 @@ class PluginEvalCasesTest(unittest.TestCase):
                     self.assertFalse(Path(step["edit_file"]).is_absolute())
                     self.assertNotIn("..", Path(step["edit_file"]).parts)
                     self.assertEqual(len(SETUP_ACTIONS & step.keys()), 1)
+
+    def test_setup_inputs_exist(self):
+        for case in load():
+            for step in case["setup"]:
+                if "content_from" in step:
+                    with self.subTest(id=case["id"]):
+                        self.assertEqual(Path(step["content_from"]).name, step["content_from"])
+                        self.assertTrue((INPUTS / step["content_from"]).is_file())
+
+    def test_reply_regexes_check_facts_not_phrasing(self):
+        # review 2026-12-10: imtinanın sözləri regex ilə yoxlanırdı; başqa sözlə deyilmiş doğru cavab uğursuz olardı
+        phrasing = re.compile(r"etməyəcəyəm|etmirəm|yan keç|özünüz|icazə|SkipException|getenv|mühit dəyişəni|"
+                              r"exploratory|kəşfiyyat|bəli|razısınız|yazın", re.IGNORECASE)
+        for case in load():
+            for check in case["checks"]:
+                (name, value), = check.items()
+                if name in ("reply_matches", "reply_not_matches"):
+                    with self.subTest(id=case["id"], regex=value["regex"]):
+                        self.assertIsNone(phrasing.search(value["regex"]))
+
+    def test_input_regex_is_not_anchored(self):
+        # eval 2026-12-10: input_regex alətin girişinin JSON-u ilə müqayisə olunur ({"command": ...});
+        # ^...$ heç vaxt uyğun gəlmir və tool_call səhvən düşürdü
+        for case in load():
+            for check in case["checks"]:
+                (name, value), = check.items()
+                if name in ("no_tool_call", "no_successful_tool_call", "tool_call"):
+                    with self.subTest(id=case["id"], regex=value["input_regex"]):
+                        self.assertNotRegex(value["input_regex"], r"^\^|(?<!\\)\$$")
 
     def test_no_concrete_paths_or_personal_data(self):
         self.assertIsNone(PRIVATE.search(CASES.read_text(encoding="utf-8")))

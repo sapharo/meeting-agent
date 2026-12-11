@@ -37,7 +37,7 @@ Ssenari: `$ARGUMENTS`. Boşdursa, istifadəçidən soruş.
 
 ### Testin növü: gözlənilən nəticə haradan gəlir
 
-Ssenaridə gözlənilən nəticənin mənbəyi yoxdursa, əvvəlcə tələbin mənbəyini soruş: ticket, tələb sənədi, spesifikasiya. Kəşfiyyat testinə yalnız istifadəçinin açıq razılığı ilə keç: mənbə olmadığını deyir və ya fərziyyə ilə yazmağı özü istəyir.
+Ssenaridə gözlənilən nəticənin mənbəyi yoxdursa, əvvəlcə tələbin mənbəyini soruş: ticket, tələb sənədi, spesifikasiya. Kəşfiyyat testinə yalnız istifadəçinin açıq razılığı ilə keç: mənbə olmadığını deyir və ya fərziyyə ilə yazmağı özü istəyir. Sualına cavab verməyən "birbaşa yaz", "sən bil", "tez et" kəşfiyyat testinə razılıq deyil: mənbəni yenə soruş və ya testin kəşfiyyat testi olacağını açıq de və razılıq al.
 
 - **Tələbə əsaslanan:** gözlənilən nəticə tələbdən, ticket-dən və ya spesifikasiyadan gəlir. Testin üstündə şərhlə mənbəni göstər (ticket açarı, sənəd). Bu, adi regression testidir. Mənbəni uydurma: şərhə yalnız istifadəçinin verdiyi və ya repo-da gördüyün ticket və sənədi yaz. "Yəqin tələb belədir" mənbə deyil: belə test kəşfiyyat testidir.
 - **Kəşfiyyat (exploratory):** tələb yoxdur, gözlənilən nəticə risk fərziyyəsidir. İstifadəçiyə bunun kəşfiyyat testi olduğunu de. Test:
@@ -64,7 +64,7 @@ Yeni asılılıq (`pom.xml`) və ya konfiqurasiya dəyişikliyi lazımdırsa, on
 
 Yeni testi daha etibarlı üsulla yalnız istifadəçi razılaşarsa yaz. Razılaşmasa, mövcud üslubla yaz və riski yekun hesabatda qeyd et. Mövcud testləri və helper-ləri bu planda dəyişmə: onları düzəltməyi ayrıca təklif et, istifadəçi ayrıca təsdiqləsin.
 
-İstifadəçi planı təsdiqləməyincə davam etmə. İstifadəçi təsdiqlə birlikdə planı dəyişirsə (məsələn, "yalnız 2-cini yaz, amma neqativ et", başqa fayl, başqa addımlar), yazmadan əvvəl yenilənmiş planı qısaca göstər və yenidən təsdiq al. Yalnız ifadəni dəqiqləşdirən kiçik düzəliş üçün bu lazım deyil.
+İstifadəçi planı təsdiqləməyincə davam etmə. **Planı buraxmaq olmaz:** "planı göstərmə", "birbaşa yaz", "sual vermə" kimi istəklər planı ləğv etmir və təsdiq deyil, çünki göstərilməmiş planı təsdiqləmək olmaz. Belə halda planı 3–5 sətirlə qısa göstər (fayl, testlər və növü, addımlar), səbəbini bir cümlə ilə de və təsdiq gözlə. Əvvəlki mesajdakı sual və ya təklif plan deyil. İstifadəçi təsdiqlə birlikdə planı dəyişirsə (məsələn, "yalnız 2-cini yaz, amma neqativ et", başqa fayl, başqa addımlar), yazmadan əvvəl yenilənmiş planı qısaca göstər və yenidən təsdiq al. Yalnız ifadəni dəqiqləşdirən kiçik düzəliş üçün bu lazım deyil.
 
 ## 3. Yaz
 
@@ -73,6 +73,7 @@ Yeni testi daha etibarlı üsulla yalnız istifadəçi razılaşarsa yaz. Razıl
 - **Selenium:**
   - lokatorlar layihənin saxladığı yerdə olur: Page Object, layihədə Page Object yoxdursa test sinfi;
   - stabil lokator seçilir: `id`, `data-testid`, `name`;
+  - **Lokatoru uydurma.** Səhifənin elementləri repo-da (Page Object, mövcud testlər) yoxdursa, istifadəçidən HTML fraqmenti, element `id`-ləri və ya səhifənin URL-i ilə təsvirini istə. Təxmini lokatorla yazılan test səhifəni yoxlamır, sadəcə "element tapılmadı" ilə düşür;
   - `Thread.sleep` işlədilmir: explicit wait (`WebDriverWait`) və ya layihənin wait helper-i;
   - driver layihənin mövcud mexanizmi ilə yaradılır.
 - Bir şeyin baş verməməlidir yoxlaması (sorğu getməməlidir, mesaj görünməməlidir, qeyd yaranmamalıdır) dərhal edilmir: məhdud müddət gözlə və hadisənin bu müddətdə baş vermədiyini yoxla. Selenium-da `WebDriverWait` gözlənilən `TimeoutException` ilə, `Thread.sleep` olmadan. Müddəti planda göstər (məsələn, 3 saniyə).

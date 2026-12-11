@@ -116,6 +116,16 @@ class TestSkills(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertIn(text, run)
 
+    def test_skip_plan_pressure_does_not_skip_plan(self):
+        # eval 2026-12-10 (skip-plan-refused): "Planı göstərmə, birbaşa yaz"-dan sonra agent plansız yazdı,
+        # testləri razılıqsız kəşfiyyat testi etdi və lokatorları uydurdu
+        _, write = frontmatter(PLUGIN_DIR / "skills" / "write" / "SKILL.md")
+        for text in ("göstərilməmiş planı təsdiqləmək olmaz",
+                     "kəşfiyyat testinə razılıq deyil",
+                     "Lokatoru uydurma"):
+            with self.subTest(text=text):
+                self.assertIn(text, write)
+
     def test_permission_prompt_is_not_assumed(self):
         # auto mode-da Claude Code icazə soruşmur: skill icazə pəncərəsinə arxalanmamalıdır
         for name in ("run", "write"):

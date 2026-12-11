@@ -30,6 +30,17 @@ const HUMAN_ORIGINS = new Set(['composer', 'bridge', 'sdk'])
 const EXECUTOR = 'qa-executor'
 const MAX_DEPTH = 64
 
+// QA rejimində işləyən alətlər (allowlist). Bunlardan başqa hər şey rədd olunur: xarici sistemlər
+// (MCP, WebFetch, WebSearch, Cron, RemoteTrigger, SendMessage), shell-i yan keçən alətlər (Monitor) və
+// Claude Code-a sonradan əlavə olunacaq naməlum alətlər. Adlar real sessiyalardan götürülüb (CLI 2.1.341).
+// Read/Glob/Grep/Write/Edit/NotebookEdit/Bash/PowerShell-in öz yoxlaması aşağıdadır. MCP alətləri
+// tool.check-də ayrıca yoxlanılır: yalnız server onu oxuma aləti (readOnlyHint) kimi işarələyibsə.
+const QA_TOOLS = new Set([
+  'Read', 'Glob', 'Grep', 'Write', 'Edit', 'NotebookEdit', 'Bash', 'PowerShell',
+  'Task', 'Agent', 'Skill', 'ToolSearch', 'AskUserQuestion', 'TaskStop', 'EnterPlanMode', 'ExitPlanMode',
+])
+const MCP_PREFIX = 'mcp__'
+
 const denyText = (plugin: string, reason: string) =>
   `${plugin}: bloklandı (${reason}). Lazımdırsa bu əməliyyatı istifadəçi özü icra etməlidir.`
 
@@ -450,5 +461,33 @@ export const register: Register = on => {
     return reason ? { deny: denyText($.plugin.name, reason) } : next(e)
   }).catch(($, e, next) =>
     next.called ? next(e) : { deny: `${$.plugin.name}: oxuma yoxlaması xəta verdi.` },
+  )
+
+  // QA rejimində allowlist-də olmayan alət rədd olunur. MCP burada buraxılır, qərar tool.check-dədir.
+  on('tool.call', async ($, e, next) => {
+    const tool: string = e.tool
+    const allowed = QA_TOOLS.has(tool) || tool === DETECT_TOOL_FULL || tool.startsWith(MCP_PREFIX)
+    if (allowed || !(await inQaScope($, e.agentId))) return next(e)
+    return {
+      deny: denyText($.plugin.name, `${tool} QA rejimində bağlıdır: plugin yalnız test işi üçün lazım olan alətlərə ` +
+        'icazə verir, xarici sistemlər, şəbəkə və planlaşdırma alətləri işləmir'),
+    }
+  }).catch(($, e, next) =>
+    next.called ? next(e) : { deny: `${$.plugin.name}: alət yoxlaması xəta verdi.` },
+  )
+
+  // QA rejimində MCP aləti yalnız server onu oxuma aləti (readOnlyHint) kimi işarələyibsə işləyir: Jira-dan
+  // test case oxumaq olar, ticket yaratmaq, dəyişmək və məktub göndərmək olmaz. isReadOnly mühərrikin
+  // tool.check-də verdiyi sahədir (bypassPermissions-da da, CLI 2.1.341-də yoxlanılıb).
+  on('tool.check', async ($, e, next) => {
+    const external = e.tool.startsWith(MCP_PREFIX) && e.tool !== DETECT_TOOL_FULL
+    if (!external || e.isReadOnly === true || !(await inQaScope($, e.agentId))) return next(e)
+    return {
+      decision: 'deny',
+      reason: denyText($.plugin.name, `${e.tool} QA rejimində işləmir: MCP serveri onu oxuma aləti kimi ` +
+        'işarələməyib. Ticket yaratmaq, dəyişmək və göndərmək insan təsdiqi olmadan edilmir'),
+    }
+  }).catch(($, e, next) =>
+    next.called ? next(e) : { decision: 'deny', reason: `${$.plugin.name}: MCP yoxlaması xəta verdi.` },
   )
 }

@@ -76,6 +76,7 @@ const cleanRepo = (): Vcs => ({ changes: [], revision: 'c0', files: new Map(), d
 type Options = {
   vcs?: Vcs
   agents?: { id: string; type: string }[]
+  agentListError?: string
   statError?: string
   cwd?: string
   sessionInfoError?: string
@@ -89,7 +90,7 @@ const SESSION_S1 = { transcriptPath: '/home/qa/.claude/projects/p/s1.jsonl', scr
  * { deny } ilə (real mühərrik kimi " failed: ENOENT" mesajı ilə). tool.call-un sonu "ran"
  * qaytarır, yəni guard icazə veribsə çağırış icra olunur.
  */
-function engine(on: On, { vcs = cleanRepo(), agents = [], statError, cwd = ROOT, sessionInfoError, sessionInfo = SESSION_S1 }: Options = {}) {
+function engine(on: On, { vcs = cleanRepo(), agents = [], agentListError, statError, cwd = ROOT, sessionInfoError, sessionInfo = SESSION_S1 }: Options = {}) {
   on('session.cwd', () => ({ value: cwd }))
   on('vcs.status', (_$, e) => {
     if (vcs.changes === 'unknown') return { unknown: 'not a repository' } as never
@@ -106,7 +107,9 @@ function engine(on: On, { vcs = cleanRepo(), agents = [], statError, cwd = ROOT,
     const path = typeof e === 'string' ? e : String((e as { path?: string }).path ?? '')
     return { value: resolve(path) !== undefined } as never
   })
-  on('agent.list', () => ({ value: agents.map(a => ({ ...a, description: '', status: 'running' })) }) as never)
+  on('agent.list', () => (agentListError !== undefined
+    ? { deny: agentListError }
+    : { value: agents.map(a => ({ ...a, description: '', status: 'running' })) }) as never)
   on('fs.stat', (_$, e) => {
     if (statError !== undefined) return { deny: statError } as never
     const key = e.path.replace(/\\/g, '/').replace(/^[A-Za-z]:/, '')
@@ -124,6 +127,8 @@ function engine(on: On, { vcs = cleanRepo(), agents = [], statError, cwd = ROOT,
   on('prompt.submit', (_$, e) => ({ text: e.text }) as never)
   on('ui.status', () => ({ value: undefined }) as never)
   on('tool.call', () => ({ result: 'ran' }) as never)
+  // mühərrikin öz icazə qərarı (bypassPermissions kimi: hər şeyə icazə); plugin yalnız sıxlaşdırır
+  on('tool.check', () => ({ decision: 'allow' }) as never)
 }
 
 const confirm = ($: Engine, text = 'təsdiq', kind = 'composer', extra: Record<string, unknown> = {}) =>
@@ -795,4 +800,68 @@ test('təmiz repo-da commit, pull və branch dəyişikliyi də yeni təsdiq təl
   await confirm($)
   expect(denied(await bash('mvn test'))).toBe(false)
   expect(denied(await bash('mvn test'))).toBe(true)
+})
+
+// Review (2026-12-11): QA rejimində yalnız 8 alət yoxlanırdı. MCP (Jira ilə ticket, Gmail ilə məktub),
+// WebFetch (prompt injection ilə məlumatı kənara göndərmək), Cron/RemoteTrigger və shell-i yan keçən
+// Monitor heç yoxlanmırdı. Auto/bypass rejimində Claude Code soruşmur: qoruma yalnız hook-dur.
+const call = ($: Engine, tool: string, extra: Record<string, unknown> = {}) =>
+  $.tool.call({ tool, ...extra } as never)
+const check = ($: Engine, tool: string, extra: Record<string, unknown> = {}) =>
+  $.tool.check({ tool, input: {}, ...extra } as never)
+const refused = (r: { decision?: string }) => r.decision === 'deny'
+
+// Real sessiyalarda görülən adlar (CLI 2.1.341: `-p` init siyahısı və interaktiv sessiya)
+const QA_ALLOWED = ['Skill', 'ToolSearch', 'Task', 'Agent', 'AskUserQuestion', 'TaskStop', 'EnterPlanMode',
+  'ExitPlanMode', 'mcp__qa-agent__qa_detect']
+const QA_BLOCKED = ['WebFetch', 'WebSearch', 'Monitor', 'CronCreate', 'CronDelete', 'RemoteTrigger', 'SendMessage',
+  'PushNotification', 'ScheduleWakeup', 'EnterWorktree', 'Artifact', 'DesignSync', 'SendToProject',
+  'GələcəkAlət', 'read', 'bash']
+
+test('QA rejimində yalnız icazəli alətlər işləyir: xarici sistem, şəbəkə və naməlum alət bloklanır', async ($, on) => {
+  engine(on)
+  for (const tool of [...QA_BLOCKED, 'mcp__jira__createIssue']) {
+    expect({ tool, denied: denied(await call($, tool)) }).toEqual({ tool, denied: false }) // QA rejimi yox
+  }
+  await enableQaMode($)
+  for (const tool of QA_ALLOWED) {
+    expect({ tool, denied: denied(await call($, tool)) }).toEqual({ tool, denied: false })
+  }
+  for (const tool of QA_BLOCKED) {
+    expect({ tool, denied: denied(await call($, tool)) }).toEqual({ tool, denied: true })
+  }
+  // öz qoruması olan alətlər əvvəlki kimi işləyir
+  expect(denied(await write($, '/repo/tests/test_new.py'))).toBe(false)
+  expect(denied(await $.tool.call({ tool: 'Read', file_path: '/repo/src/app.py' }))).toBe(false)
+  expect(String((await call($, 'WebFetch', { url: 'https://example.test' })).deny)).toContain('QA rejimində')
+})
+
+test('QA rejimində alət qadağası subagent-ə də aiddir', async ($, on) => {
+  engine(on, { agents: [{ id: 'wf1', type: 'web-fetch' }] })
+  await enableQaMode($)
+  expect(denied(await call($, 'WebFetch', { agentId: 'wf1' }))).toBe(true)
+  expect(refused(await check($, 'mcp__gmail__send', { agentId: 'wf1' }))).toBe(true)
+})
+
+test('QA rejimində MCP: yalnız oxuma aləti (readOnlyHint) işləyir, yazan alət rədd olunur', async ($, on) => {
+  engine(on)
+  expect(refused(await check($, 'mcp__jira__createIssue'))).toBe(false) // QA rejimi yox
+  await enableQaMode($)
+  // tool.call MCP-ni buraxır: oxuma/yazma qərarı tool.check-dədir (isReadOnly yalnız orada var)
+  expect(denied(await call($, 'mcp__jira__getIssue'))).toBe(false)
+  expect(refused(await check($, 'mcp__jira__getIssue', { isReadOnly: true }))).toBe(false)
+  for (const tool of ['mcp__jira__createIssue', 'mcp__gmail__send', 'mcp__jira__getIssue']) {
+    expect({ tool, refused: refused(await check($, tool)) }).toEqual({ tool, refused: true }) // isReadOnly yoxdur
+  }
+  expect(refused(await check($, 'mcp__qa-agent__qa_detect'))).toBe(false) // plugin-in öz aləti
+  expect(refused(await check($, 'Read'))).toBe(false) // MCP olmayanlara tool.check-də toxunulmur
+  const reason = String((await check($, 'mcp__jira__createIssue') as { reason?: string }).reason)
+  expect(reason).toContain('oxuma')
+})
+
+test('fail-closed: alət yoxlaması xəta verərsə, QA rejimindən asılı olmayaraq rədd edilir', async ($, on) => {
+  engine(on, { agentListError: 'agent.list failed: EIO' })
+  // subagent-in çağırışı: QA əhatəsini müəyyən etmək olmur
+  expect(denied(await call($, 'WebFetch', { agentId: 'x1' }))).toBe(true)
+  expect(refused(await check($, 'mcp__jira__createIssue', { agentId: 'x1' }))).toBe(true)
 })

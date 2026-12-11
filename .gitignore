@@ -2,3 +2,6 @@ logs/
 transkriptlər/
 config.toml
 __pycache__/
+
+# eval nəticələri (xam transkriptlər)
+evals/plugin/results/
