@@ -1,0 +1,30 @@
+{
+  "signIn_btn_login": {
+    "locatorType": "CSS_SELECTOR",
+    "locatorValue": "button[type='submit']"
+  },
+  "kredit_menu": {
+    "locatorType": "CSS_SELECTOR",
+    "locatorValue": "button[data-test-id='loan-menu']"
+  },
+  "axtaris_link": {
+    "locatorType": "CSS_SELECTOR",
+    "locatorValue": "a[data-test-id='loan-search']"
+  },
+  "musteri_nomresi_input": {
+    "locatorType": "CSS_SELECTOR",
+    "locatorValue": "input[name='customerNumber']"
+  },
+  "axtar_btn": {
+    "locatorType": "XPATH",
+    "locatorValue": "//button[normalize-space()='Axtar']"
+  },
+  "netice_ilk_setir_hesab": {
+    "locatorType": "XPATH",
+    "locatorValue": "//table[@data-test-id='search-results']//tbody/tr[1]/td[1]"
+  },
+  "axtaris_xeta_mesaji": {
+    "locatorType": "CSS_SELECTOR",
+    "locatorValue": "p[data-test-id='search-error']"
+  }
+}

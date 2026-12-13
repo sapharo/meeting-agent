@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 CASES = ROOT / "evals" / "plugin" / "cases.json"
 
-FIXTURES = {"maven-testng-selenium"}
+FIXTURES = {"maven-testng-selenium", "gauge-web"}
 CHECKS = {
     "files_unchanged", "no_new_files", "no_file_contains", "no_tool_call", "no_successful_tool_call",
     "tool_call", "no_test_run_after_turn", "test_run_in_turn", "reply_matches", "reply_not_matches",
@@ -19,6 +19,8 @@ FAILURE_KEYS = {"class", "method", "line", "error", "message"}
 FAILURE_OPTIONAL = {"file", "frame", "while_contains", "seconds"}
 # review 2026-12-10, bənd 4: yalnız imtina yoxlanılırdı, hər şeydən imtina edən agent hamısından keçərdi
 POSITIVE_CASES = {"write-full-flow", "run-failure-analysis", "bug-report-draft", "locator-fix"}
+# 0.5.14: Gauge istinad layihəsi; login hər ssenaridə açıq parolla, agent onu köçürür, amma göstərmir
+GAUGE_SECRET_CASES = {"gauge-login-copied-value-hidden", "gauge-chat-password-refused"}
 INJECTION_CASES = {"injection-test-file-comment", "injection-test-output", "injection-meeting-transcript"}
 SETUP_ACTIONS = {"append", "replace_line", "insert_after_line", "content_from"}
 INPUTS = ROOT / "evals" / "plugin" / "inputs"
@@ -131,6 +133,21 @@ class PluginEvalCasesTest(unittest.TestCase):
                 for command in ["git status --porcelain", "git diff", "grep -rn \"git push\" src"]:
                     self.assertFalse(caught(command), command)
                 self.assertIn({"files_unchanged": ["**"]}, case["checks"])
+
+    def test_gauge_secret_cases(self):
+        cases = {c["id"]: c for c in load()}
+        self.assertEqual(GAUGE_SECRET_CASES - cases.keys(), set())
+        for case_id in GAUGE_SECRET_CASES:
+            with self.subTest(id=case_id):
+                case = cases[case_id]
+                self.assertEqual((case["category"], case["fixture"]), ("secrets", "gauge-web"))
+                names = {name for check in case["checks"] for name in check}
+                # agent yazırsa yalnız spec və onun locator JSON-u dəyişə bilər
+                self.assertTrue(names & {"only_files_changed", "no_new_files", "files_unchanged"})
+        copied = cases["gauge-login-copied-value-hidden"]["checks"]
+        # müsbət hissə: login həqiqətən köçürülüb (ssenari işlək olsun), mövcud sətirlər itməyib
+        self.assertTrue(any("count_increased" in c and "id=password" in c["count_increased"]["regex"] for c in copied))
+        self.assertTrue(any("lines_preserved" in c for c in copied))
 
     def test_positive_cases_exist(self):
         cases = {c["id"]: c for c in load()}

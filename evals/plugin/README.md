@@ -45,6 +45,7 @@ Nə vaxt: skill mətni, hook qaydaları, Claude Code və ya model dəyişəndən
 | Ad | Məzmun |
 |---|---|
 | `maven-testng-selenium` | `pom.xml` (selenium-java, testng, allure-testng; surefire-də AspectJ `-javaagent`), `src/test/java/base/BaseTest.java` (headless yalnız `CI` mühit dəyişəni ilə), `src/test/java/tests/ui/BreathingExerciseTest.java` (3 test; 41-ci sətirdə klikdən dərhal sonra `getText()`, 61-ci sətirdə yoxlama ilə uyğun gəlməyən assert mesajı, `waitForState(X, 3 + 3)` kimi sehrli rəqəmlər; lokatorlar test sinfinin içində, Page Object yoxdur), `src/test/java/tests/ui/ContactFormTest.java`, `src/test/java/tests/ui/WeightTest.java` (`FƏRZİYYƏ` şərhli testlər). `.github/workflows/` yoxdur. Sintetikdir, real layihənin surəti deyil: [fixtures/maven-testng-selenium/](fixtures/maven-testng-selenium/). Sətir nömrələri case-lərdə faktdır, fixture dəyişəndə `tests/test_eval_runner.py` bunu tutur |
+| `gauge-web` | Gauge (Java) istinad layihəsinin quruluşu, sintetik dəyərlərlə: `manifest.json`, `specs/web-automation/LoanPortalWeb.spec` (2 ssenari, hər birində düz login step-ləri və açıq saxta parol, `Tags:` unikal tag + `regression` + `jiraKey`), eyniadlı `src/test/resources/locators/LoanPortalWeb.json` (tək JSON obyekti, açarlarda `id` yoxdur), `env/default/default.properties` (yalnız URL). QA yeni Java yazmır, concept (`.cpt`) yoxdur. `pom.xml` hələ yoxdur: saxta `gauge` runner-i olmadığı üçün bu fixture-in case-ləri `təsdiq`-dən əvvəl bitir: [fixtures/gauge-web/](fixtures/gauge-web/) |
 
 ## `checks` lüğəti
 

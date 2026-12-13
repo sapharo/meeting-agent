@@ -165,6 +165,22 @@ class TestSkills(unittest.TestCase):
         self.assertIn("baş verməməlidir", write_step)
         self.assertIn("məhdud müddət gözlə", write_step)
 
+    def test_existing_login_is_copied_but_value_never_shown(self):
+        # 0.5.14 (Gauge istinad layihəsi): login hər ssenaridə düz step-lərlə, parol açıq yazılır, concept yoxdur.
+        # "Sirr yazma" qaydası ilə agent ya işləməyən test yazardı, ya da parolu çatda təkrarlayardı
+        _, write = frontmatter(PLUGIN_DIR / "skills" / "write" / "SKILL.md")
+        security = write.split("## Təhlükəsizlik və şəffaflıq", 1)[1].split("## 1.", 1)[0]
+        rule = next(line for line in security.splitlines() if "Testə sirr" in line)
+        for text in ("artıq açıq yazılıbsa", "eyni fayldakı mövcud testdən hərfi köçür",
+                     "dəyərini heç yerdə göstərmə", "Çatda verilən parolu", "heç vaxt yazma"):
+            with self.subTest(text=text):
+                self.assertIn(text, rule)
+        # plan və diff: dəyər mesajda yox, yalnız yer tutucu ilə
+        plan = write.split("## 2. Plan və təsdiq", 1)[1].split("## 3.", 1)[0]
+        diff = write.split("## 4. Diff və təsdiq", 1)[1].split("## 5.", 1)[0]
+        for section in (plan, diff):
+            self.assertIn("<parol: mövcud testdən>", section)
+
     def test_suggested_commit_has_no_claude_attribution(self):
         # e2e 0.5.7: agent istifadəçiyə təklif etdiyi commit əmrinə "Co-Authored-By: Claude" əlavə etdi
         for path in SKILLS:

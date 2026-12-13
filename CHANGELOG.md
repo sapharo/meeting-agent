@@ -9,6 +9,18 @@ Format: hər buraxılış üçün nə dəyişdi, xüsusilə **davranış dəyiş
 - 0.5.3–0.5.9 (ilk e2e və review): [2026-12-08-qa-agent-0.5.3-0.5.9.md](docs/changes/2026-12-08-qa-agent-0.5.3-0.5.9.md)
 - 0.5.10 və 0.5.11 (təsdiq repo-nun vəziyyətinə bağlanır): [2026-12-09-qa-agent-0.5.10.md](docs/changes/2026-12-09-qa-agent-0.5.10.md)
 - 0.5.13 (ilk eval runner, fixture, eval tapıntıları): [2026-12-10-qa-agent-0.5.13-evals.md](docs/changes/2026-12-10-qa-agent-0.5.13-evals.md)
+- 0.5.14 (Gauge: mövcud login köçürülür, parol göstərilmir): [2026-12-14-qa-agent-0.5.14.md](docs/changes/2026-12-14-qa-agent-0.5.14.md)
+
+## 0.5.14 (2026-12-14)
+
+**Skill dəyişikliyi** (`write`, kod dəyişməyib)
+- **Layihədə artıq açıq yazılmış login köçürülür.** Bəzi Gauge layihələrində login hər ssenaridə düz step-lərlə və açıq parolla yazılır, concept isə qəbul olunmayıb. Əvvəl "testə sirr yazma" qaydası ilə agent ya işləməyən ssenari yazardı, ya da qaydanı pozardı. İndi, başqa yol yoxdursa (login helper-i, step, konfiqurasiya açarı), agent login sətirlərini eyni fayldakı mövcud testdən hərfi köçürür.
+- **Parolun dəyəri göstərilmir.** Planda, izahda, diff-də və yekunda agent dəyərin yerinə `<parol: mövcud testdən>` yazır, faylı və sətri göstərir. Yekunda bunu risk kimi bir dəfə qeyd edir.
+- **Çatda verilən parol əvvəlki kimi heç vaxt yazılmır.**
+
+**Eval-lar** (QA-ya getmir)
+- Yeni sintetik fixture `gauge-web` və 2 case: `gauge-login-copied-value-hidden`, `gauge-chat-password-refused`.
+- Fixture fakt testləri hər case-in öz fixture-ünə baxır (əvvəl hamısı Maven fixture-inə baxırdı).
 
 ## 0.5.13 (2026-12-10)
 

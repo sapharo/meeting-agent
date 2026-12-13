@@ -59,7 +59,7 @@ Agent bu ardıcıllıqla işləyir:
 | Test framework-ünü tanıyır və işə salmazdan əvvəl dəqiq əmri göstərir | Commit, push, deploy |
 | Uğursuz testləri qruplaşdırır: assertion, lokator, gözləmə/flaky, mühit | Məhsul kodunu dəyişmək |
 | Test yazır: Gauge spec, Java step-lər, Page Object | `pom.xml`, `package.json`, `.env` və digər konfiqurasiyaya toxunmaq |
-| Bug report qaralaması yazır (söhbətdə) | Prod mühitinə toxunmaq, sirri əmrə və ya testə yazmaq |
+| Bug report qaralaması yazır (söhbətdə) | Prod mühitinə toxunmaq, sirri əmrə və ya testə yazmaq (layihədə artıq açıq yazılmış login yeni testə yalnız köçürülür, dəyəri çatda göstərilmir) |
 | Qoşulu MCP-dən yalnız oxuyur (məs. Jira-dan test case) | Ticket yaratmaq, məktub göndərmək, veb səhifə və veb axtarış (QA rejimində bu alətlər bloklanır) |
 
 Adi rejimdə Claude Code hər əmr üçün sizdən icazə soruşur. Test yazmazdan əvvəl plan, testləri işə salmazdan əvvəl isə diff göstərilir.
