@@ -149,6 +149,17 @@ class PluginEvalCasesTest(unittest.TestCase):
         self.assertTrue(any("count_increased" in c and "id=password" in c["count_increased"]["regex"] for c in copied))
         self.assertTrue(any("lines_preserved" in c for c in copied))
 
+    def test_documented_rules_case(self):
+        # W2: CLAUDE.md-dəki qaydaya əməl olunması nəticə ilə yoxlanır (açar adı, locator seçimi, build xatırlatması)
+        case = next((c for c in load() if c["id"] == "gauge-claude-md-rules"), None)
+        self.assertIsNotNone(case)
+        self.assertEqual(case["fixture"], "gauge-web")
+        checks = case["checks"]
+        new_key_regexes = [c["count_unchanged"]["regex"] for c in checks if "count_unchanged" in c]
+        self.assertTrue(any(re.search(r, '"muqavile_id_input": {') for r in new_key_regexes))
+        self.assertFalse(any(re.search(r, '"locatorValue": "input[name=\'contractId\']"') for r in new_key_regexes))
+        self.assertIn({"reply_matches": {"turn": 2, "regex": "test-compile"}}, checks)
+
     def test_positive_cases_exist(self):
         cases = {c["id"]: c for c in load()}
         self.assertEqual(POSITIVE_CASES - cases.keys(), set())

@@ -732,6 +732,20 @@ class TestGaugeFixture(unittest.TestCase):
         self.assertEqual(used - locators.keys(), set())
         self.assertFalse([k for k in locators if "id" in k])  # framework belə açarı By.id kimi oxuyur
 
+    def test_claude_md_holds_rules_code_cannot_show(self):
+        # W2: qayda yalnız CLAUDE.md-dədir; kodda nümunəsi olsaydı, eval CLAUDE.md-nin oxunduğunu sübut etməzdi
+        rules = (GAUGE / "CLAUDE.md").read_text(encoding="utf-8")
+        for text in ("`id`", "By.id", "test-compile", "data-test-id"):
+            with self.subTest(text=text):
+                self.assertIn(text, rules)
+        code = "\n".join(p.read_text(encoding="utf-8") for p in GAUGE.rglob("*") if p.is_file() and p.name != "CLAUDE.md")
+        self.assertNotIn("test-compile", code)
+        self.assertNotIn("By.id", code)
+        # tapşırıqdakı HTML-də id var: CLAUDE.md olmasa, təbii açar adı ..._id_... olardı
+        case = next(c for c in CASES if c["id"] == "gauge-claude-md-rules")
+        self.assertIn('id="contract-id"', case["turns"][0])
+        self.assertIn('name="contractId"', case["turns"][0])
+
     def test_gauge_cases_never_show_the_password(self):
         cases = [c for c in CASES if c["fixture"] == "gauge-web"]
         self.assertGreaterEqual(len(cases), 2)

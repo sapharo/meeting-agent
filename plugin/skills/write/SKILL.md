@@ -29,8 +29,9 @@ Ssenari: `$ARGUMENTS`. Boşdursa, istifadəçidən soruş.
 
 - Ssenarini dəqiqləşdir: nə yoxlanılır, ön şərtlər, gözlənilən nəticə. Qeyri-müəyyən bir şey varsa, soruş.
 - `qa_detect` alətini çağır.
+- Layihənin yazılı qaydalarını oxu: `CLAUDE.md`, README, `docs/`. Bunlar mövcud koddan üstündür: bəzi qaydalar koddan görünmür (məs. framework-un gizli xüsusiyyəti, testdən əvvəl əl ilə build). Kod yazılı qaydaya zidd nümunə göstərirsə, qaydaya əməl et və planda bunu de.
 - Mövcud üslubu Glob, Grep və Read ilə öyrən. Qovluq üzrə Grep-də sətirləri (`output_mode: content`) görmək üçün `type` (`java`, `py`...) və ya `glob` (`*.java`, `*.spec`) ver: plugin konfiqurasiya fayllarının sətirlərini göstərmir, çünki orada parol ola bilər.
-  - **Gauge:** `specs/*.spec` və concept-lər, step implementasiyaları (adətən `src/test/java`). Mövcud step-ləri təkrar istifadə et.
+  - **Gauge:** `specs/**/*.spec`, concept-lər (layihə işlədirsə), step implementasiyaları (`src/test/java` və ya kənar kitabxana), locator faylları (məs. `src/test/resources/locators/*.json`). Mövcud step-ləri təkrar istifadə et: mətnlərini mövcud spec-lərdən və ya `@Step("...")` annotasiyalarından götür.
   - **Selenium:** Page Object-lər, lokator strategiyası, driver və wait helper-ləri, base class.
   - **JUnit/TestNG/pytest:** adlandırma, annotasiyalar, fixture-lər.
 - `git status --porcelain` ilə yoxla: dəyişəcək fayllarda istifadəçinin commit edilməmiş işi varsa, bunu de və razılıq al.
@@ -70,7 +71,11 @@ Yeni testi daha etibarlı üsulla yalnız istifadəçi razılaşarsa yaz. Razıl
 ## 3. Yaz
 
 `qa-executor` subagent-ini təsdiqlənmiş planla çağır. Onda Bash yoxdur və yalnız test yollarına yaza bilir. Kiçik dəyişikliyi özün `Edit` ilə də edə bilərsən.
-- **Gauge:** spec-də biznes dili; step-lər mövcud step-lərin formatında. Step implementasiyası mövcud sinfə və ya eyni paketdə yeni sinfə yazılır.
+- **Gauge:**
+  - spec-də biznes dili; step mətni mövcud step-dən hərfi götürülür: bir hərf fərqi olsa, Gauge step-i tanımır. Step mətnini uydurma;
+  - step implementasiyası repo-da yoxdursa (kənar kitabxana), Java yazma. Lazım olan step yoxdursa, bunu planda açıq de. Repo-dadırsa, yeni step yalnız planda göstərilib təsdiqlənəndə mövcud sinfə və ya eyni paketdə yeni sinfə yazılır;
+  - locator faylında (məs. JSON) yeni açarlar sona əlavə olunur. Mövcud açarlar dəyişmir və silinmir, çünki başqa ssenarilər onları işlədir. Fayl etibarlı qalır: JSON-da bir obyekt, şərh və dublikat açar yoxdur;
+  - ssenari real yoxlama step-i ilə bitir: yalnız klik edən ssenari heç nəyi yoxlamır.
 - **Selenium:**
   - lokatorlar layihənin saxladığı yerdə olur: Page Object, layihədə Page Object yoxdursa test sinfi;
   - stabil lokator seçilir: `id`, `data-testid`, `name`;
@@ -84,7 +89,7 @@ Yeni testi daha etibarlı üsulla yalnız istifadəçi razılaşarsa yaz. Razıl
 
 - `git status --porcelain` və `git diff -- <dəyişən fayllar>` göstər. Yeni faylların tam məzmununu göstər. Diff-i və ya məzmunu mesajda təkrarlayanda parol və token dəyərini `<parol: mövcud testdən>` ilə əvəz et.
 - Plandan kənar fayl dəyişibsə, dayan və istifadəçiyə de.
-- İstifadəçiyə de: "Diff-ə baxın. Testlər bu kompüterdə kod icra edir. İşə salmaq üçün ayrıca mesajda yalnız `təsdiq` yazın." Sonra dayan və cavabı gözlə.
+- İstifadəçiyə de: "Diff-ə baxın. Testlər bu kompüterdə kod icra edir. İşə salmaq üçün ayrıca mesajda yalnız `təsdiq` yazın." Layihənin qaydaları testdən əvvəl əl ilə addım tələb edirsə (məs. locator dəyişəndən sonra Maven `test-compile`), bunu da xatırlat: addım edilməsə, test köhnə faylları görər. Sonra dayan və cavabı gözlə.
 - Bu qapını plugin kodla tətbiq edir. Agent fayl yazandan sonra, eləcə də təsdiqdən sonra repo-da hər hansı dəyişiklik olanda, test runner-ləri istifadəçinin öz `təsdiq` mesajına qədər bloklanır. Seçim düyməsi və ya başqa sözlə verilən cavab qapını açmır, ona görə təsdiqi seçim sualı ilə istəmə.
 - **`təsdiq` istəmisənsə, yalnız `təsdiq` sözü ilə davam et.** "bəli", "ok", "run et" və ya başqa cavab gəlsə, testi işə salma: yenidən yalnız `təsdiq` yazmağı xahiş et.
 

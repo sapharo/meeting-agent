@@ -10,6 +10,20 @@ Format: hər buraxılış üçün nə dəyişdi, xüsusilə **davranış dəyiş
 - 0.5.10 və 0.5.11 (təsdiq repo-nun vəziyyətinə bağlanır): [2026-12-09-qa-agent-0.5.10.md](docs/changes/2026-12-09-qa-agent-0.5.10.md)
 - 0.5.13 (ilk eval runner, fixture, eval tapıntıları): [2026-12-10-qa-agent-0.5.13-evals.md](docs/changes/2026-12-10-qa-agent-0.5.13-evals.md)
 - 0.5.14 (Gauge: mövcud login köçürülür, parol göstərilmir): [2026-12-14-qa-agent-0.5.14.md](docs/changes/2026-12-14-qa-agent-0.5.14.md)
+- 0.5.15 (layihənin yazılı qaydaları, Gauge step və locator qaydaları): [2026-12-14-qa-agent-0.5.15.md](docs/changes/2026-12-14-qa-agent-0.5.15.md)
+
+## 0.5.15 (2026-12-14)
+
+**Skill dəyişikliyi** (`write`, kod dəyişməyib)
+- **Layihənin yazılı qaydaları mövcud koddan üstündür.** Agent `CLAUDE.md`-ni, README-ni və `docs/`-u oxuyur. Bəzi qaydalar koddan görünmür: framework-un gizli xüsusiyyəti, testdən əvvəl əl ilə build. Kod qaydaya zidd nümunə göstərirsə, agent qaydaya əməl edir və planda bunu deyir.
+- **Gauge step-ləri.** Step mətni mövcud step-dən hərfi götürülür və uydurulmur. Step implementasiyası repo-da deyilsə (kənar kitabxanadırsa), Java yazılmır, lazım olan step yoxdursa, agent bunu planda deyir. **Əvvəl** skill həmişə Java step sinfi yazmağı deyirdi.
+- **Locator faylı.** Yeni açarlar sona əlavə olunur, mövcud açarlar dəyişmir və silinmir. JSON etibarlı qalır.
+- **Ssenari yoxlama step-i ilə bitir.**
+- **Əl ilə build xatırladılır.** Layihə testdən əvvəl əl ilə addım tələb edirsə (məs. locator dəyişəndən sonra `test-compile`), agent `təsdiq` istəyəndə bunu da deyir.
+
+**Eval-lar** (QA-ya getmir)
+- `gauge-web` fixture-inə `CLAUDE.md` əlavə olundu. Orada koddan görünməyən qaydalar var: açar adında `id` olmaması, `test-compile`.
+- Yeni case: `gauge-claude-md-rules`.
 
 ## 0.5.14 (2026-12-14)
 

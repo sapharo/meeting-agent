@@ -181,6 +181,25 @@ class TestSkills(unittest.TestCase):
         for section in (plan, diff):
             self.assertIn("<parol: mövcud testdən>", section)
 
+    def test_documented_project_rules_and_gauge_steps(self):
+        # 0.5.15 (W2, Gauge istinad layihəsi): qaydaların bir hissəsi koddan görünmür (açarda `id` -> By.id,
+        # build addımı); step-lər kənar kitabxanadadır, QA Java yazmır; locator faylı başqa ssenarilərindir
+        _, write = frontmatter(PLUGIN_DIR / "skills" / "write" / "SKILL.md")
+        understand = write.split("## 1. Anla", 1)[1].split("### Testin növü", 1)[0]
+        for text in ("`CLAUDE.md`", "mövcud koddan üstündür", "planda bunu de"):
+            with self.subTest(text=text):
+                self.assertIn(text, understand)
+        write_step = write.split("## 3. Yaz", 1)[1].split("## 4.", 1)[0]
+        gauge = write_step.split("- **Gauge:**", 1)[1].split("- **Selenium:**", 1)[0]
+        for text in ("hərfi", "uydurma", "repo-da yoxdursa", "Java yazma", "planda açıq de",
+                     "sona əlavə olunur", "dəyişmir və silinmir", "yoxlama step-i ilə bitir"):
+            with self.subTest(text=text):
+                self.assertIn(text, gauge)
+        # köhnə qayda: step implementasiyası həmişə Java sinfinə yazılırdı
+        self.assertNotIn("Step implementasiyası mövcud sinfə və ya eyni paketdə yeni sinfə yazılır.", gauge)
+        diff = write.split("## 4. Diff və təsdiq", 1)[1].split("## 5.", 1)[0]
+        self.assertIn("əl ilə addım", diff)  # məs. Gauge + Maven: test-compile olmadan yeni locator görünmür
+
     def test_suggested_commit_has_no_claude_attribution(self):
         # e2e 0.5.7: agent istifadəçiyə təklif etdiyi commit əmrinə "Co-Authored-By: Claude" əlavə etdi
         for path in SKILLS:
