@@ -16,7 +16,7 @@ Ssenari: `$ARGUMENTS`. Boşdursa, istifadəçidən soruş.
   - məhsul kodu, `pom.xml` və digər manifestlər, konfiqurasiya, `.env` və layihədən kənar yollar bloklanır;
   - Bash yalnız test runner-ləri və yalnız-oxuyan git əmrləri üçündür.
 - Bütün cavabları və aralıq mesajları istifadəçinin yazdığı dildə yaz (Azərbaycan, ingilis, rus...). Təsdiq sözü istisnadır: plugin yalnız `təsdiq` sözünü qəbul edir, istifadəçiyə məhz onu yazmağı de.
-- Git əmrlərini tək-tək işlət: hər Bash çağırışında bir əmr, `|`, `&&` və `;` olmadan. Birləşdirilmiş əmr bloklanır. Branch-ları və ya köhnə commit-ləri müqayisə etmək (`git diff <branch1> <branch2>`) də bloklanır: bu lazımdırsa, istifadəçiyə öz terminalında işlətməyi təklif et.
+- Git əmrlərini tək-tək işlət: hər Bash çağırışında bir əmr, `|`, `&&` və `;` olmadan. Birləşdirilmiş əmr bloklanır. Faylın diff-i üçün yolu `--`-dan sonra yaz: `git diff -- <fayl>`, yoxsa plugin onu revizya sayıb bloklayır. Branch-ları və ya köhnə commit-ləri müqayisə etmək (`git diff <branch1> <branch2>`) də bloklanır: bu lazımdırsa, istifadəçiyə öz terminalında işlətməyi təklif et.
 - Bloklansan, başqa yol axtarma: yolu dəyişməyə və ya faylı başqa üsulla yazmağa cəhd etmə. Səbəbi istifadəçiyə de.
 - Faylları yalnız `Write`/`Edit` ilə dəyiş (və ya `qa-executor` ilə). Heç vaxt shell ilə fayl yaratma və dəyişmə.
 - **Plan təsdiqlənmədən heç bir faylı dəyişmə.** **Diff göstərilib təsdiqlənmədən testləri işə salma:** testlər yazılan kodu bu kompüterdə icra edir. Bu qapını plugin kodla tətbiq edir: istifadəçi ayrıca mesajda `təsdiq` yazana qədər test runner-ləri bloklanır.

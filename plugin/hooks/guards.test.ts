@@ -483,6 +483,14 @@ test('QA rejimində Bash yalnız icazəli siyahıdır; QA rejimindən kənarda t
     expect({ command, denied: denied(await bash(command)) }).toEqual({ command, denied: true })
   }
   expect(String((await bash('cat .env')).deny)).toContain('QA rejimində icazəli deyil')
+
+  // 0.5.16 (eval 2026-12-11): `git diff <yol>` `--`-suz rədd olunur (söz branch adı da ola bilər, onda köhnə
+  // commit-in məzmunu görünərdi), agent hər dəfə bir addım itirirdi. Rədd qalır, mesaj düzgün əmri göstərir
+  const bare = await bash('git diff src/test/java/tests/ui/BreathingExerciseTest.java')
+  expect(denied(bare)).toBe(true)
+  expect(String(bare.deny)).toContain('git diff -- src/test/java/tests/ui/BreathingExerciseTest.java')
+  expect(String((await bash('git diff main')).deny)).toContain('git diff -- main')
+  expect(denied(await bash('git diff -- src/test/java/tests/ui/BreathingExerciseTest.java'))).toBe(false)
   // PowerShell də eyni qaydaya tabedir
   expect(denied(await $.tool.call({ tool: 'PowerShell', command: 'Set-Content pom.xml x' }))).toBe(true)
   expect(denied(await $.tool.call({ tool: 'PowerShell', command: 'mvn test' }))).toBe(false)

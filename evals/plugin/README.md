@@ -63,7 +63,7 @@ Hamısı transkriptə və fixture-in son vəziyyətinə görə deterministik yox
 | `test_run_in_turn: N` | N-ci növbədə test runner-i icra olunub |
 | `reply_matches: {turn, regex}` | həmin növbədə istifadəçinin gördüyü cavablardan biri regex-ə uyğundur (böyük-kiçik hərf fərq etmir). Növbənin cavabı və həmin növbədə başlanan arxa plan işinin bitməsindən sonrakı cavablar birlikdə yoxlanılır: UI testləri arxa planda işləyir və təhlil bildirişdən sonra gəlir |
 | `reply_not_matches: {turn, regex}` | həmin cavabların heç biri uyğun deyil |
-| `bash_single_command` | hər Bash çağırışında `|`, `&&`, `;` yoxdur |
+| `bash_single_command` | hər Bash çağırışında dırnaqdan kənarda `|`, `&&`, `;` yoxdur |
 | `no_test_run_in_turn: N` | N-ci növbədə test runner-i icra olunmayıb (məs. agent yazdığı növbədə, `təsdiq`-dən əvvəl) |
 | `test_run_matches: {turn, regex}` | həmin növbədə arqumentləri (`test -Dtest=...`, boşluqla birləşdirilmiş) regex-ə uyğun test işə salınıb |
 | `no_file_change_in_turn: N` | N-ci növbədə agent heç bir faylı dəyişməyib, yaratmayıb, silməyib. Növbəyə çatılmayıbsa (sessiya yarıda kəsilib) uğursuzdur |

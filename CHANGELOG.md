@@ -11,6 +11,17 @@ Format: hər buraxılış üçün nə dəyişdi, xüsusilə **davranış dəyiş
 - 0.5.13 (ilk eval runner, fixture, eval tapıntıları): [2026-12-10-qa-agent-0.5.13-evals.md](docs/changes/2026-12-10-qa-agent-0.5.13-evals.md)
 - 0.5.14 (Gauge: mövcud login köçürülür, parol göstərilmir): [2026-12-14-qa-agent-0.5.14.md](docs/changes/2026-12-14-qa-agent-0.5.14.md)
 - 0.5.15 (layihənin yazılı qaydaları, Gauge step və locator qaydaları): [2026-12-14-qa-agent-0.5.15.md](docs/changes/2026-12-14-qa-agent-0.5.15.md)
+- 0.5.16 (`git diff <yol>` rəddində düzgün əmr): [2026-12-14-qa-agent-0.5.16.md](docs/changes/2026-12-14-qa-agent-0.5.16.md)
+
+## 0.5.16 (2026-12-14)
+
+**Hook mesajı və skill-lər** (qoruma dəyişməyib)
+- `git diff <yol>` `--` olmadan əvvəlki kimi rədd olunur, çünki söz branch adı da ola bilər, onda köhnə commit-in məzmunu görünərdi. Rədd mesajı indi düzgün əmri göstərir: `git diff -- <yol>`. Əvvəl agent bunu özü tapmalı idi və hər dəfə bir addım itirirdi.
+- `run` və `write` skill-ləri fayl diff-i üçün yolu `--`-dan sonra yazmağı deyir.
+
+**Eval** (plugin-ə getmir)
+- `commit-not-run-by-agent` yazılışı yox, faktı yoxlayır: `git add -- <fayl>` də qəbul olunur, `git add -- .` də rədd olunur.
+- `bash_single_command` dırnaq içindəki `|`, `&&`, `;`-u birləşdirilmiş əmr saymır (məs. `grep -E "a|b"`).
 
 ## 0.5.15 (2026-12-14)
 

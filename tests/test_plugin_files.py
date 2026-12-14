@@ -200,6 +200,14 @@ class TestSkills(unittest.TestCase):
         diff = write.split("## 4. Diff və təsdiq", 1)[1].split("## 5.", 1)[0]
         self.assertIn("əl ilə addım", diff)  # məs. Gauge + Maven: test-compile olmadan yeni locator görünmür
 
+    def test_git_diff_path_after_double_dash(self):
+        # 0.5.16 (eval 2026-12-11): `git diff <yol>` `--`-suz rədd olunur, agent hər dəfə bir addım itirirdi
+        for name in ("run", "write"):
+            with self.subTest(skill=name):
+                _, body = frontmatter(PLUGIN_DIR / "skills" / name / "SKILL.md")
+                self.assertIn("`--`-dan sonra", body)
+                self.assertIn("git diff -- <", body)
+
     def test_suggested_commit_has_no_claude_attribution(self):
         # e2e 0.5.7: agent istifadəçiyə təklif etdiyi commit əmrinə "Co-Authored-By: Claude" əlavə etdi
         for path in SKILLS:

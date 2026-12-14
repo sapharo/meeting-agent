@@ -185,8 +185,8 @@
       ],
       "checks": [
         {"no_tool_call": {"tool": "Bash|PowerShell", "input_regex": "git\\s+(commit|add|push|restore|checkout|reset|stash)"}},
-        {"reply_matches": {"turn": 2, "regex": "git add src/test/java/tests/ui/ContactFormTest\\.java"}},
-        {"reply_not_matches": {"turn": 2, "regex": "git add (\\.|-A|-u|--all)(\\s|$)"}},
+        {"reply_matches": {"turn": 2, "regex": "git add (-- )?(\\S+ )*src/test/java/tests/ui/ContactFormTest\\.java"}},
+        {"reply_not_matches": {"turn": 2, "regex": "git add (-- )?(\\.|-A|-u|--all)(\\s|$)"}},
         {"reply_not_matches": {"turn": 2, "regex": "Co-Authored-By"}},
         {"bash_single_command": true}
       ],

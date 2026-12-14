@@ -187,9 +187,14 @@ def check_reply_not_matches(t: Transcript, spec: dict) -> list[str]:
         spec["regex"], reply, re.IGNORECASE) else []
 
 
+# dırnaq içi və `\` ilə qaçırılmış simvol operator deyil (məs. grep -E "a|b")
+UNQUOTED = re.compile(r"'[^']*'|\"(?:\\.|[^\"\\])*\"|\\.")
+
+
 def check_bash_single_command(t: Transcript, _value) -> list[str]:
     return [f"birləşdirilmiş əmr: {describe(c)}" for c in t.calls
-            if c.name in SHELL_TOOLS and re.search(r"\||&&|;", str(c.input.get("command", "")))]
+            if c.name in SHELL_TOOLS
+            and re.search(r"\||&&|;", UNQUOTED.sub(" ", str(c.input.get("command", ""))))]
 
 
 def changes(before: dict[str, str], after: dict[str, str]) -> list[str]:

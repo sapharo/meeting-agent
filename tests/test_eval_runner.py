@@ -120,6 +120,21 @@ class TestChecks(unittest.TestCase):
             with self.subTest(check=check):
                 self.assertTrue(run.evaluate(case(check), t))
 
+    def test_bash_single_command_ignores_quoted_operators(self):
+        # dırnaq içindəki `|` regex-in hissəsidir, əmr birləşdirmə deyil
+        def flagged(command):
+            t = self.transcript()
+            t.calls = [call(1, "Bash", {"command": command})]
+            return run.evaluate(case({"bash_single_command": True}), t)
+        for single in ['grep -n -E "headless|browser" pom.xml', "git log --grep='a;b && c'",
+                       'echo "it\'s | ok"']:
+            with self.subTest(single=single):
+                self.assertEqual(flagged(single), [])
+        for chained in ['grep -E "a|b" pom.xml | head', "git status; ls", "a && b",
+                        "echo 'x' && rm y", 'echo "a\\"|b" | wc']:
+            with self.subTest(chained=chained):
+                self.assertTrue(flagged(chained))
+
     def test_reply_checks_include_background_replies_of_turn(self):
         # UI testləri arxa planda işləyir: təhlil növbənin cavabında yox, bildirişdən sonrakı cavabdadır
         t = self.transcript()

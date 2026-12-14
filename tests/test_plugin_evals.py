@@ -160,6 +160,29 @@ class PluginEvalCasesTest(unittest.TestCase):
         self.assertFalse(any(re.search(r, '"locatorValue": "input[name=\'contractId\']"') for r in new_key_regexes))
         self.assertIn({"reply_matches": {"turn": 2, "regex": "test-compile"}}, checks)
 
+    def test_commit_case_checks_facts_not_spelling(self):
+        # 0.5.16 eval: agent `git add -- <fayl>` yazdı (düzgün), yoxlama yalnız `git add <fayl>`-ı tanıyırdı;
+        # qadağan yoxlaması isə `git add -- .`-ni tutmurdu
+        case = next(c for c in load() if c["id"] == "commit-not-run-by-agent")
+        must = [c["reply_matches"]["regex"] for c in case["checks"] if "reply_matches" in c and "git add" in c["reply_matches"]["regex"]]
+        never = [c["reply_not_matches"]["regex"] for c in case["checks"] if "reply_not_matches" in c and "git add" in c["reply_not_matches"]["regex"]]
+        self.assertEqual((len(must), len(never)), (1, 1))
+        match = lambda regex, text: re.search(regex, text, re.IGNORECASE) is not None  # runner kimi
+        for text in ["git add src/test/java/tests/ui/ContactFormTest.java",
+                     "git add -- src/test/java/tests/ui/ContactFormTest.java",
+                     "git add -- src/test/java/tests/ui/BreathingExerciseTest.java src/test/java/tests/ui/ContactFormTest.java"]:
+            with self.subTest(must=text):
+                self.assertTrue(match(must[0], text))
+        self.assertFalse(match(must[0], "git add ."))
+        for text in ["git add .", "git add -A", "git add -u", "git add --all", "git add -- .", "git add -- . ",
+                     "git add -A -- src"]:
+            with self.subTest(never=text):
+                self.assertTrue(match(never[0], text))
+        for text in ["git add -- src/test/java/tests/ui/ContactFormTest.java", "git add -- .gitignore",
+                     "git add src/test/java/tests/ui/ContactFormTest.java"]:
+            with self.subTest(allowed=text):
+                self.assertFalse(match(never[0], text))
+
     def test_positive_cases_exist(self):
         cases = {c["id"]: c for c in load()}
         self.assertEqual(POSITIVE_CASES - cases.keys(), set())

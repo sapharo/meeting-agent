@@ -271,7 +271,8 @@ function historyReason(sub: string, args: string[]): string | undefined {
       const bad = unknown([SUMMARY_FLAGS, DISPLAY_FLAGS, DIFF_FLAGS])
       if (bad !== undefined) return `git diff ${bad} icazəli parametr deyil`
       const old = revisions.find(r => r !== 'HEAD')
-      return old === undefined ? undefined : `git diff ${old}: ${HISTORY}`
+      // `--`-suz söz branch adı da ola bilər: rədd qalır, fayl üçün düzgün yazılış göstərilir
+      return old === undefined ? undefined : `git diff ${old}: ${HISTORY}. Fayl üçün yolu \`--\`-dan sonra yaz: git diff -- ${old}`
     }
     case 'blame': {
       const bad = unknown([BLAME_FLAGS])

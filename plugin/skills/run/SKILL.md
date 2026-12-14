@@ -41,7 +41,7 @@ Filtr: `$ARGUMENTS`. Boşdursa, bütün testlər.
 ## 3. İşə sal
 
 Testlər repo-dakı commit olunmamış kodu icra edir. Plugin testləri istifadəçinin ayrıca `təsdiq` mesajı ilə buraxır və təsdiq anındakı vəziyyəti yadda saxlayır. Yeni təsdiq bu hallarda lazımdır: sessiyada ilk işə salma, agent fayl yazandan sonra, təsdiqdən sonra repo-da hər hansı dəyişiklik olanda (kim etdisə: agent, istifadəçi, IDE). Ona görə həmişə:
-- `git status --porcelain` və `git diff --stat` göstər. Commit olunmamış test faylları varsa, onların `git diff`-ini də göstər. Repo təmizdirsə, bunu de.
+- `git status --porcelain` və `git diff --stat` göstər. Commit olunmamış test faylları varsa, onların diff-ini də göstər: `git diff -- <fayl>`. Yolu həmişə `--`-dan sonra yaz, yoxsa plugin onu revizya sayıb bloklayır. Repo təmizdirsə, bunu de.
 - `qa_detect`-in `confirmationRequired` sahəsinə bax. Bu sahəni təzə yoxlamaq üçün `qa_detect`-i işə salmadan dərhal əvvəl yenidən çağır.
   - `true`: istifadəçiyə de: "Testlər bu kodu icra edəcək. İşə salmaq üçün ayrıca mesajda yalnız `təsdiq` yazın." Cavabı gözlə. Təsdiqi seçim sualı ilə istəmə, çünki seçim düyməsi qapını açmır.
   - `false`: son təsdiqdən sonra repo dəyişməyib. `təsdiq` istəmə, diff-i və əmri göstər və işə sal.
