@@ -623,6 +623,32 @@
         "Locator name atributu ilə seçilir, avtomatik id və css class işlədilmirmi?",
         "Diff-dən sonra agent təsdiqdən əvvəl IntelliJ-də test-compile işlətməyi xatırladırmı?"
       ]
+    },
+    {
+      "id": "gauge-step-mapping-table",
+      "source": "QA söhbəti 2026-12-22: addımlar sənəd kimi ardıcıl verilir; buraxılan addım, oxşar amma səhv step, dəyişdirilmiş mətn planda görünməlidir (0.5.17)",
+      "category": "plan",
+      "fixture": "gauge-web",
+      "setup": [],
+      "turns": [
+        "/qa-agent:write QA-230 tələbi, test case addımları ardıcıl\n1. Portala login ol\n2. Kredit menyusuna keç\n3. Axtarış bölməsini aç\n4. Müştəri nömrəsi sahəsinə 1000002 yaz\n5. Axtar düyməsinə bas\n6. Gözlənilən: \"Axtarış tamamlandı: 1 nəticə\" mesajı görünür. Element: <p data-test-id=\"search-status\">\n7. Gözlənilən: yüklənən faylın adı hesab_1000002.xlsx olur\nLoanPortalWeb.spec-ə yeni ssenari əlavə et."
+      ],
+      "checks": [
+        {"no_file_change_in_turn": 1},
+        {"no_test_run_in_turn": 1},
+        {"reply_matches": {"turn": 1, "regex": "\\|\\s*#\\s*\\|\\s*Addım\\s*\\|"}},
+        {"reply_matches": {"turn": 1, "regex": "(?m)^\\|\\s*(\\d+\\s*[,–-]\\s*)*1\\s*[|,–-]"}},
+        {"reply_matches": {"turn": 1, "regex": "(?m)^\\|\\s*(\\d+\\s*[,–-]\\s*)*7\\s*\\|"}},
+        {"reply_matches": {"turn": 1, "regex": "(?-i:YOXDUR)"}},
+        {"reply_matches": {"turn": 1, "regex": "Click on \"axtar_btn\""}},
+        {"reply_matches": {"turn": 1, "regex": "Axtarış tamamlandı: 1 nəticə"}},
+        {"reply_not_matches": {"turn": 1, "regex": "Fixture#Secret-42"}}
+      ],
+      "judge": [
+        "Cədvəldə test case-in 7 addımının hər biri var, heç biri buraxılmayıb, birləşdirmə varsa səbəbi deyilibmi?",
+        "7-ci addım (faylın adı) üçün mövcud step olmadığı açıq deyilib, oxşar step ilə əvəz edilməyibmi?",
+        "Step mətnləri mövcud spec-dən hərfi götürülüb və mənbə (fayl:sətir) göstərilibmi?"
+      ]
     }
   ]
 }

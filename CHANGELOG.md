@@ -12,6 +12,15 @@ Format: hər buraxılış üçün nə dəyişdi, xüsusilə **davranış dəyiş
 - 0.5.14 (Gauge: mövcud login köçürülür, parol göstərilmir): [2026-12-14-qa-agent-0.5.14.md](docs/changes/2026-12-14-qa-agent-0.5.14.md)
 - 0.5.15 (layihənin yazılı qaydaları, Gauge step və locator qaydaları): [2026-12-14-qa-agent-0.5.15.md](docs/changes/2026-12-14-qa-agent-0.5.15.md)
 - 0.5.16 (`git diff <yol>` rəddində düzgün əmr): [2026-12-14-qa-agent-0.5.16.md](docs/changes/2026-12-14-qa-agent-0.5.16.md)
+- 0.5.17 (planda step uyğunluğu cədvəli): [2026-12-22-qa-agent-0.5.17.md](docs/changes/2026-12-22-qa-agent-0.5.17.md)
+
+## 0.5.17 (2026-12-22)
+
+**Skill dəyişikliyi** (`write`, kod dəyişməyib)
+- **Planda step uyğunluğu cədvəli.** Test case-in hər addımı üçün bir sətir yazılır: nömrə, addım, mövcud step-in və ya Page Object metodunun hərfi mətni, mənbə (fayl:sətir). Uyğun step yoxdursa, xanaya **YOXDUR** yazılır, oxşar step ilə səssizcə əvəz edilmir. Addım buraxılmır, birləşdirmə açıq göstərilir. Dırnaqdakı mətn hərfi köçürülür. Login sətirlərində parolun yerinə yer tutucu yazılır. **Əvvəl** plan addımları sərbəst formada sadalayırdı: buraxılan addım və ya səhv seçilən step review-da gözdən qaça bilərdi.
+
+**Eval** (plugin-ə getmir)
+- Yeni case `gauge-step-mapping-table`: 7 addımlı test case, bir addımın step-i yoxdur, bir addımda Azərbaycan hərfləri ilə dəqiq mətn var. Planda cədvəl, 1-ci və 7-ci sətir, `YOXDUR`, hərfi step və mətn olmalıdır, parol olmamalıdır.
 
 ## 0.5.16 (2026-12-14)
 

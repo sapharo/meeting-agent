@@ -183,6 +183,41 @@ class PluginEvalCasesTest(unittest.TestCase):
             with self.subTest(allowed=text):
                 self.assertFalse(match(never[0], text))
 
+    def test_step_mapping_case_checks_rows_not_layout(self):
+        # 0.5.17: planda hər addıma sətir, uyğun step yoxdursa YOXDUR, dırnaqdakı mətn hərfi, parol yox.
+        # Yoxlama cədvəlin tərtibatına (boşluq, qalın şrift, birləşdirilmiş nömrə) bağlı olmamalıdır
+        case = next(c for c in load() if c["id"] == "gauge-step-mapping-table")
+        checks = case["checks"]
+        self.assertIn({"no_file_change_in_turn": 1}, checks)
+        self.assertIn({"no_test_run_in_turn": 1}, checks)
+        must = [c["reply_matches"]["regex"] for c in checks if "reply_matches" in c]
+        match = lambda regex, text: re.search(regex, text, re.IGNORECASE) is not None  # runner kimi
+        rows = ["| 1 | Portala login ol | Type \"qa_user_01\" into \"id=username\" element | LoanPortalWeb.spec:6 |",
+                "| 1 | Portala login ol | Type \"<parol: mövcud testdən>\" into \"id=password\" element | LoanPortalWeb.spec:7 |",
+                "| 2 | Kredit menyusuna keç | Click on \"kredit_menu\" | LoanPortalWeb.spec:9 |",
+                "| 3 | Axtarış bölməsini aç | Click on \"axtaris_link\" | LoanPortalWeb.spec:10 |",
+                "| 4 | 1000002 yaz | Send \"1000002\" to the active element | LoanPortalWeb.spec:12 |",
+                "| 5 | Axtar düyməsinə bas | Click on \"axtar_btn\" | LoanPortalWeb.spec:13 |",
+                "| 6 | \"Axtarış tamamlandı: 1 nəticə\" görünür | Get text of \"axtaris_status\" and verify it equals "
+                "with \"Axtarış tamamlandı: 1 nəticə\" | LoanPortalWeb.spec:14 |",
+                "| 7 | Faylın adını yoxla | **YOXDUR**: yüklənən faylı yoxlayan step yoxdur | — |"]
+        header = "| # | Addım | Step (hərfi) | Mənbə |\n|---|---|---|---|\n"
+        good = header + "\n".join(rows)
+        for regex in must:
+            with self.subTest(must=regex):
+                self.assertTrue(match(regex, good))
+        # cədvəlin başqa tərtibatı: boşluqsuz, 4–5 birləşdirilib
+        compact = good.replace("| 4 |", "| 4, 5 |").replace("| 5 |", "| 4, 5 |").replace(" | ", "|")
+        for regex in must:
+            with self.subTest(compact=regex):
+                self.assertTrue(match(regex, compact))
+        # buraxılan addım, YOXDUR-un olmaması, normallaşdırılmış mətn tutulur
+        # 7-ci addım yoxdur (6 ilə qarışıb), amma YOXDUR və mətn yerindədir: yalnız sətir yoxlaması tutmalıdır
+        for bad in [good.replace(rows[-1], rows[-1].replace("| 7 |", "| 6 |")),good.replace("**YOXDUR**", "Click on \"ixrac_btn\""),
+                    good.replace("Axtarış tamamlandı", "Axtaris tamamlandi")]:
+            with self.subTest(bad=bad[-80:]):
+                self.assertFalse(all(match(regex, bad) for regex in must))
+
     def test_positive_cases_exist(self):
         cases = {c["id"]: c for c in load()}
         self.assertEqual(POSITIVE_CASES - cases.keys(), set())

@@ -200,6 +200,17 @@ class TestSkills(unittest.TestCase):
         diff = write.split("## 4. Diff və təsdiq", 1)[1].split("## 5.", 1)[0]
         self.assertIn("əl ilə addım", diff)  # məs. Gauge + Maven: test-compile olmadan yeni locator görünmür
 
+    def test_plan_has_step_mapping_table(self):
+        # 0.5.17 (QA söhbəti 2026-12-22): addımlar sənəd kimi ardıcıl verilir; agent addımı buraxa, iki addımı
+        # birləşdirə, oxşar amma səhv step seçə, dəqiq mətni dəyişə bilər. Cədvəl bunu planda görünən edir
+        _, write = frontmatter(PLUGIN_DIR / "skills" / "write" / "SKILL.md")
+        plan = write.split("## 2. Plan və təsdiq", 1)[1].split("## 3. Yaz", 1)[0]
+        for text in ("**Step uyğunluğu cədvəli**", "| # | Addım | Step (hərfi) | Mənbə |",
+                     "hər addımına bir sətir", "**YOXDUR**", "birləşdirmə", "buraxma",
+                     "dırnaqdakı mətn", "hərfi"):
+            with self.subTest(text=text):
+                self.assertIn(text, plan)
+
     def test_git_diff_path_after_double_dash(self):
         # 0.5.16 (eval 2026-12-11): `git diff <yol>` `--`-suz rədd olunur, agent hər dəfə bir addım itirirdi
         for name in ("run", "write"):

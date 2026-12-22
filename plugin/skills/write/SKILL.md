@@ -53,8 +53,17 @@ Ssenaridə gözlənilən nəticənin mənbəyi yoxdursa, əvvəlcə tələbin m�
 İstifadəçiyə göstər:
 - yaradılacaq və dəyişəcək fayllar (tam yol);
 - hər testin növü (tələbə əsaslanan və ya kəşfiyyat) və kəşfiyyat testləri üçün risk;
-- ssenarinin addımları;
-- təkrar istifadə olunan step-lər və Page Object-lər, yeni lazım olanlar;
+- ssenarinin addımları **Step uyğunluğu cədvəli** ilə. Test case-in hər addımına bir sətir yaz, istifadəçinin nömrəsi və ardıcıllığı ilə:
+
+  | # | Addım | Step (hərfi) | Mənbə |
+  |---|---|---|---|
+  | 1 | <test case-dəki addım> | <mövcud step-in və ya Page Object metodunun hərfi mətni> | <fayl:sətir> |
+
+  - Uyğun step yoxdursa, "Step" xanasına **YOXDUR** yaz və nəyin lazım olduğunu de. Oxşar step ilə səssizcə əvəz etmə.
+  - Addımı buraxma. Bir addım bir neçə step tələb edirsə, hamısını eyni nömrə ilə ayrı sətirlərdə yaz. İki addımı bir step-də birləşdirirsənsə, sətirdə hər iki nömrəni yaz və səbəbini de: birləşdirmə də, buraxma da planda görünməlidir.
+  - Test case-də dırnaqdakı mətn (mesaj, düymə adı, dəyər) hərfi köçürülür: ə, ş, ğ hərflərini, registri və boşluqları dəyişmə.
+  - Login sətirlərində parolun yerinə `<parol: mövcud testdən>` yaz;
+- yeni lazım olan step-lər və Page Object-lər;
 - login lazımdırsa, hansı mövcud testdən köçürüləcəyi (fayl və sətir), parolun yerinə `<parol: mövcud testdən>`.
 
 Yeni asılılıq (`pom.xml`) və ya konfiqurasiya dəyişikliyi lazımdırsa, onu etmə: istifadəçiyə nəyin lazım olduğunu de, o özü əlavə edəcək.
