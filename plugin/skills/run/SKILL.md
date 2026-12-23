@@ -20,6 +20,7 @@ Filtr: `$ARGUMENTS`. Boşdursa, bütün testlər.
 - Git əmrlərini tək-tək işlət: hər Bash çağırışında bir əmr, `|`, `&&` və `;` olmadan. Birləşdirilmiş əmr bloklanır.
 - Maven-də yalnız `test`, `test-compile`, `verify`, `clean` və `gauge:execute` goal-ları icazəlidir. Başqa goal və ya `-P` profili təklif etmə: lazımdırsa, istifadəçiyə öz terminalında işlətməyi de.
 - Bütün cavabları və aralıq mesajları istifadəçinin yazdığı dildə yaz (Azərbaycan, ingilis, rus...). Təsdiq sözü istisnadır: plugin yalnız `təsdiq` sözünü qəbul edir (Azərbaycan klaviaturası yoxdursa, `tesdiq` də olar), istifadəçiyə məhz onu yazmağı de.
+- Yalnız bu sessiyada özün edə biləcəyin işi vəd et. Sessiyalar arasında yaddaşın yoxdur: "bundan sonra", "növbəti dəfə" kimi vəd vermə. Plugin-in icazə vermədiyi işi (məs. siyahıda olmayan Maven goal-u) vəd etmə və təklif etmə. İstifadəçi davamlı qayda istəyirsə, onu layihənin `CLAUDE.md`-sinə özünün yazmağı təklif et: agent sonrakı sessiyalarda onu oxuyur.
 
 ## 1. Framework-ü tanı
 

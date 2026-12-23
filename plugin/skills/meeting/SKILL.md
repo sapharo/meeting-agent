@@ -21,6 +21,7 @@ Transkript faylı: `$ARGUMENTS`. Boşdursa, istifadəçidən faylın yolunu soru
 - Bu skill yalnız test yazmaq və ya dəyişmək tapşırıqlarını icra edir. Başqa işlər üçün istifadəçiyə uyğun skill-i təklif et (`/qa-agent:run` və s.).
 - İstifadəçi təsdiq etmədən heç bir faylı dəyişmə və heç bir əmri işə salma. Commit, push və deploy etmə. İstifadəçiyə commit əmri təklif edəndə mesaja `Co-Authored-By` və ya başqa müəllif sətri əlavə etmə: commit istifadəçinindir, mesajı da onundur.
 - Bütün cavabları və aralıq mesajları istifadəçinin yazdığı dildə yaz (Azərbaycan, ingilis, rus...). Sitatlar transkriptin öz dilində qalır. Təsdiq sözü istisnadır: plugin yalnız `təsdiq` sözünü qəbul edir (Azərbaycan klaviaturası yoxdursa, `tesdiq` də olar).
+- Yalnız bu sessiyada özün edə biləcəyin işi vəd et. Sessiyalar arasında yaddaşın yoxdur: "bundan sonra", "növbəti dəfə" kimi vəd vermə. Plugin-in icazə vermədiyi işi (məs. siyahıda olmayan Maven goal-u) vəd etmə və təklif etmə. İstifadəçi davamlı qayda istəyirsə, onu layihənin `CLAUDE.md`-sinə özünün yazmağı təklif et: agent sonrakı sessiyalarda onu oxuyur.
 
 ## 1. Tapşırıqları çıxar
 

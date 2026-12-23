@@ -16,6 +16,12 @@ Format: hər buraxılış üçün nə dəyişdi, xüsusilə **davranış dəyiş
 - 0.5.18 (`mvn test-compile`, ASCII `tesdiq`): [2026-12-23-qa-agent-0.5.18.md](docs/changes/2026-12-23-qa-agent-0.5.18.md)
 - 0.5.19 (`qa_detect`: Gauge əmri `test-compile` ilə): [2026-12-23-qa-agent-0.5.19.md](docs/changes/2026-12-23-qa-agent-0.5.19.md)
 - 0.5.20 (`qa_detect`: pom-da sabit Gauge parametrləri): [2026-12-23-qa-agent-0.5.20.md](docs/changes/2026-12-23-qa-agent-0.5.20.md)
+- 0.5.21 (sessiyadan kənar vəd yoxdur): [2026-12-23-qa-agent-0.5.21.md](docs/changes/2026-12-23-qa-agent-0.5.21.md)
+
+## 0.5.21 (2026-12-23)
+
+**Skill dəyişikliyi** (`run`, `write`, `meeting`, kod dəyişməyib)
+- Agent yalnız bu sessiyada edə biləcəyi işi vəd edir. Sessiyalar arasında yaddaşı yoxdur, ona görə "bundan sonra", "növbəti dəfə" kimi vəd vermir. Plugin-in icazə vermədiyi işi vəd etmir. Davamlı qayda üçün istifadəçiyə layihənin `CLAUDE.md`-sinə özünün yazmağı təklif edir. **Əvvəl** agent e2e-də "bundan sonra uzun dəstləri paralel işə salacağam" dedi: yaddaşı yoxdur, Maven yolunda paralel parametri icazəli siyahıda yoxdur.
 
 ## 0.5.20 (2026-12-23)
 

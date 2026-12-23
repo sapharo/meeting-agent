@@ -239,6 +239,16 @@ class TestSkills(unittest.TestCase):
                 self.assertIn("`filters`-də yoxdursa", body)
                 self.assertIn("əmr uydurma", body)
 
+    def test_no_promises_beyond_this_session(self):
+        # 0.5.21 (e2e 2026-12-23): agent "bundan sonra uzun dəstləri paralel işə salacağam" dedi. Sessiyalar
+        # arasında yaddaşı yoxdur, Maven yolunda paralel üçün -D parametri icazəli siyahıda yoxdur, skill-də belə qayda yoxdur
+        for path in SKILLS:
+            with self.subTest(skill=path.parent.name):
+                _, body = frontmatter(path)
+                safety = body.split("## Təhlükəsizlik və şəffaflıq", 1)[1].split("\n## ", 1)[0]
+                self.assertIn("Sessiyalar arasında yaddaşın yoxdur", safety)
+                self.assertIn("`CLAUDE.md`", safety)
+
     def test_git_diff_path_after_double_dash(self):
         # 0.5.16 (eval 2026-12-11): `git diff <yol>` `--`-suz rədd olunur, agent hər dəfə bir addım itirirdi
         for name in ("run", "write"):
