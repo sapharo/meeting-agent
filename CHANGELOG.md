@@ -14,6 +14,12 @@ Format: hər buraxılış üçün nə dəyişdi, xüsusilə **davranış dəyiş
 - 0.5.16 (`git diff <yol>` rəddində düzgün əmr): [2026-12-14-qa-agent-0.5.16.md](docs/changes/2026-12-14-qa-agent-0.5.16.md)
 - 0.5.17 (planda step uyğunluğu cədvəli): [2026-12-22-qa-agent-0.5.17.md](docs/changes/2026-12-22-qa-agent-0.5.17.md)
 - 0.5.18 (`mvn test-compile`, ASCII `tesdiq`): [2026-12-23-qa-agent-0.5.18.md](docs/changes/2026-12-23-qa-agent-0.5.18.md)
+- 0.5.19 (`qa_detect`: Gauge əmri `test-compile` ilə): [2026-12-23-qa-agent-0.5.19.md](docs/changes/2026-12-23-qa-agent-0.5.19.md)
+
+## 0.5.19 (2026-12-23)
+
+**Davranış dəyişikliyi** (`qa_detect`)
+- Gauge + Maven layihəsində `qa_detect`-in əmri və filtr şablonları `test-compile` ilə başlayır: `mvn test-compile gauge:execute -DspecsDir=specs`. `mvn gauge:execute` təkbaşına compile etmir, step-lər və locator-lar isə `target/test-classes`-dən oxunur. **Əvvəl** `/qa-agent:run` Java step və ya locator dəyişəndən sonra köhnə klassları görə bilərdi, çünki `run` skill-i yalnız şablonu işlədir. Əmr əvvəlki kimi `təsdiq` qapısının arxasındadır.
 
 ## 0.5.18 (2026-12-23)
 

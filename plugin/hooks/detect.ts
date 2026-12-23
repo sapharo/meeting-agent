@@ -91,10 +91,11 @@ export async function detect(probe: Probe): Promise<Detection> {
       id: 'gauge-maven',
       evidence: ['pom.xml: gauge-maven-plugin', ...(isGauge ? [`manifest.json: Language=${gaugeLanguage}`] : []),
         ...(hasSpecs ? ['specs/'] : [])],
-      command: 'mvn gauge:execute -DspecsDir=specs',
+      // gauge:execute təkbaşına compile etmir: step-lər və locator-lar target/test-classes-dən oxunur
+      command: 'mvn test-compile gauge:execute -DspecsDir=specs',
       filters: {
-        tag: 'mvn gauge:execute -DspecsDir=specs -Dtags="<tag>"',
-        spec: 'mvn gauge:execute -DspecsDir=<spec faylı, məs. specs/login.spec>',
+        tag: 'mvn test-compile gauge:execute -DspecsDir=specs -Dtags="<tag>"',
+        spec: 'mvn test-compile gauge:execute -DspecsDir=<spec faylı, məs. specs/login.spec>',
       },
       reports: gaugeReports,
     })

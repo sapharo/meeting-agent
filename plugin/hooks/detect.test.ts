@@ -1,6 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { detect, type Probe } from './detect'
+import { qaModeCommandReason } from './policy/qa-shell'
 
 /** Yaddaşdakı repo: { yol: məzmun }; qovluqlar üçün məzmun null. */
 function repo(files: Record<string, string | null>): Probe {
@@ -27,8 +28,16 @@ test('Gauge + Maven + Selenium (komandanın əsas stack-i)', async () => {
   const d = await detect(repo({ 'pom.xml': POM_GAUGE_SELENIUM, 'manifest.json': '{"Language":"java","Plugins":["html-report"]}', specs: null }))
   expect(ids(d)).toEqual(['gauge-maven'])
   const gauge = d.frameworks[0]
-  expect(gauge?.command).toBe('mvn gauge:execute -DspecsDir=specs')
-  expect(gauge?.filters['tag']).toBe('mvn gauge:execute -DspecsDir=specs -Dtags="<tag>"')
+  // 0.5.19: step-lər və locator-lar target/test-classes-dən oxunur, `gauge:execute` təkbaşına compile etmir
+  expect(gauge?.command).toBe('mvn test-compile gauge:execute -DspecsDir=specs')
+  expect(gauge?.filters['tag']).toBe('mvn test-compile gauge:execute -DspecsDir=specs -Dtags="<tag>"')
+  expect(gauge?.filters['spec']).toBe('mvn test-compile gauge:execute -DspecsDir=<spec faylı, məs. specs/login.spec>')
+  // run skill-i yalnız bu şablonları işlədir: hamısı QA rejimində icazəli olmalıdır
+  const filled = [gauge?.command ?? '', ...Object.values(gauge?.filters ?? {})].map(c =>
+    c.replace('<tag>', 'login').replace(/<spec faylı[^>]*>/, 'specs/login.spec'))
+  for (const command of filled) {
+    expect({ command, reason: qaModeCommandReason(command) }).toEqual({ command, reason: undefined })
+  }
   expect(gauge?.evidence).toEqual(['pom.xml: gauge-maven-plugin', 'manifest.json: Language=java', 'specs/'])
   expect(d.selenium).toEqual({ detected: true, evidence: ['pom.xml: selenium'] })
   expect(d.notes.some(n => n.includes('Headless'))).toBe(true)
