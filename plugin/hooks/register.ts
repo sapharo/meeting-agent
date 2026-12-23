@@ -26,6 +26,8 @@ const CONFIRMED = { plugin: 'qa-agent', key: 'confirmedSnapshot' } as const
 const ONCE = 'once'
 const MAX_SNAPSHOT_ENTRIES = 2000
 const CONFIRM_WORD = 'təsdiq'
+// Azərbaycan klaviaturası olmayanda ASCII yazılış da qəbul olunur; başqa söz yox
+const CONFIRM_WORDS = new Set([CONFIRM_WORD, 'tesdiq'])
 const HUMAN_ORIGINS = new Set(['composer', 'bridge', 'sdk'])
 const EXECUTOR = 'qa-executor'
 const MAX_DEPTH = 64
@@ -392,7 +394,7 @@ export const register: Register = on => {
   on('prompt.submit', async ($, e, next) => {
     const fromPerson = HUMAN_ORIGINS.has(e.origin?.kind ?? '')
     const isConfirm = fromPerson && e.isMeta !== true && e.command === undefined &&
-      e.text.trim().toLowerCase() === CONFIRM_WORD
+      CONFIRM_WORDS.has(e.text.trim().toLowerCase())
     if (isConfirm && (await $.state.get(QA_MODE)).value === true) {
       // təsdiqlənən vəziyyət əvvəl yazılır: ikinci addım alınmasa, qapı bağlı qalır
       const root = await projectRoot($)

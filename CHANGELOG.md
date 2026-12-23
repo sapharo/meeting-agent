@@ -13,6 +13,14 @@ Format: hər buraxılış üçün nə dəyişdi, xüsusilə **davranış dəyiş
 - 0.5.15 (layihənin yazılı qaydaları, Gauge step və locator qaydaları): [2026-12-14-qa-agent-0.5.15.md](docs/changes/2026-12-14-qa-agent-0.5.15.md)
 - 0.5.16 (`git diff <yol>` rəddində düzgün əmr): [2026-12-14-qa-agent-0.5.16.md](docs/changes/2026-12-14-qa-agent-0.5.16.md)
 - 0.5.17 (planda step uyğunluğu cədvəli): [2026-12-22-qa-agent-0.5.17.md](docs/changes/2026-12-22-qa-agent-0.5.17.md)
+- 0.5.18 (`mvn test-compile`, ASCII `tesdiq`): [2026-12-23-qa-agent-0.5.18.md](docs/changes/2026-12-23-qa-agent-0.5.18.md)
+
+## 0.5.18 (2026-12-23)
+
+**Davranış dəyişikliyi** (hook, `meeting_agent.py`, skill-lər)
+- **QA rejimində `mvn test-compile` icazəlidir.** O, `test` fazasının alt hissəsidir: kodu compile edir, testləri işə salmır. `mvn test` kimi diff təsdiqi qapısının arxasındadır: agent fayl yazandan sonra yalnız `təsdiq`-dən sonra işə düşür, çünki `pom.xml`-də compile fazasına bağlı plugin-lər də kod icra edir. **Əvvəl** bloklanırdı: Gauge layihəsində agent `mvn test-compile gauge:execute` işlədə bilmirdi, step-lər və locator-lar köhnə `target/test-classes`-dən oxunurdu, testi istifadəçi öz terminalında işə salmalı idi.
+- **Qapı sözü `tesdiq` də ola bilər** (ASCII, Azərbaycan klaviaturası olmayanda): plugin-də və `meeting_agent.py`-da `təsdiq` soruşulan hər yerdə. Qalan qaydalar dəyişməyib: söz ayrıca mesajda, tək, yalnız insandan; `tesdiqq`, `tesdik`, `tesdiq edirəm`, `bəli` qapını açmır.
+- Skill-lər icazəli Maven goal-larını sadalayır və `-P` profili və ya başqa goal təklif etməməyi deyir. `write` skill-i `mvn gauge:execute`-in təkbaşına compile etmədiyini və `test-compile`-ın işə salma əmrinə əlavə olunduğunu deyir. **Əvvəl** agent bloklanacaq əmri təklif edirdi və bir dəfə "gauge:execute onsuz da compile edir" deyə uydurdu.
 
 ## 0.5.17 (2026-12-22)
 

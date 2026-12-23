@@ -720,6 +720,8 @@ def extract_tasks(claude: str, transcript: str, cfg: dict, log: Logger,
 
 
 CONFIRM_WORD = "təsdiq"
+# Azərbaycan klaviaturası olmayanda ASCII yazılış da qəbul olunur; başqa söz yox
+CONFIRM_WORDS = frozenset({CONFIRM_WORD, "tesdiq"})
 
 
 def task_warnings(t: dict, patterns: list[str]) -> list[str]:
@@ -756,7 +758,7 @@ def confirm(reasons: list[str]) -> bool:
         return True
     answer = input(safe(f"    Diqqət: {'; '.join(reasons)}. "
                         f"İcra üçün '{CONFIRM_WORD}' yazın, keçmək üçün Enter: "))
-    if answer.strip().lower() == CONFIRM_WORD:
+    if answer.strip().lower() in CONFIRM_WORDS:
         return True
     print("    Keçildi.")
     return False
@@ -1079,7 +1081,7 @@ def review_and_test(repo: str, workdir: str, base_sha: str, branch: str,
                        f"sonra işə salmaq üçün '{CONFIRM_WORD}' yazın, keçmək üçün Enter: ")
     except EOFError:
         answer = ""
-    if answer.strip().lower() != CONFIRM_WORD:
+    if answer.strip().lower() not in CONFIRM_WORDS:
         print("Testlər işə salınmadı.")
         log.write("tests", ran=False)
         return None

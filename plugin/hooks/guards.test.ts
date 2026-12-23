@@ -317,6 +317,9 @@ const QA_SHELL_ALLOWED = [
   'mvn verify -Dgroups=smoke',
   'mvn gauge:execute -DspecsDir=specs/login.spec -Denv=staging',
   'mvn test -Dheadless=true -Dbrowser=chrome',
+  // 0.5.18: test-compile `test` fazasının alt hissəsidir; Gauge step və locator-ları target/test-classes-dən oxuyur
+  'mvn test-compile',
+  'mvn clean test-compile gauge:execute -DspecsDir=specs',
   'python -m pytest -q -x --lf tests/test_login.py::test_wrong_password',
   'pytest -m smoke --tb=short',
   './gradlew test --tests "*LoginTest*" --info',
@@ -637,6 +640,25 @@ test('diff təsdiqi məcburidir: agent yazandan sonra testlər istifadəçinin "
   // yeni yazı yenidən təsdiq tələb edir
   expect(denied(await write($, '/repo/tests/test_new.py'))).toBe(false)
   expect(denied(await bash('gauge run specs'))).toBe(true)
+})
+
+test('0.5.18: test-compile də qapının arxasındadır, "tesdiq" (ASCII) qapını açır, oxşar sözlər açmır', async ($, on) => {
+  engine(on)
+  const bash = (command: string) => $.tool.call({ tool: 'Bash', command })
+  await enableQaMode($, { confirmed: true })
+  expect(denied(await write($, '/repo/tests/test_new.py'))).toBe(false)
+  for (const command of ['mvn test-compile', 'mvn clean test-compile gauge:execute -DspecsDir=specs']) {
+    expect({ command, denied: denied(await bash(command)) }).toEqual({ command, denied: true })
+  }
+  for (const text of ['tesdiqq', 'tesdik', 'tesdiq edirəm', 'təsdiq tesdiq', 'bəli']) {
+    await confirm($, text, 'composer')
+    expect({ text, denied: denied(await bash('mvn test-compile')) }).toEqual({ text, denied: true })
+  }
+  await confirm($, 'tesdiq', 'peer') // insan deyil
+  expect(denied(await bash('mvn test-compile'))).toBe(true)
+  await confirm($, ' TESDIQ ', 'composer')
+  expect(denied(await bash('mvn test-compile'))).toBe(false)
+  expect(denied(await bash('mvn clean test-compile gauge:execute -DspecsDir=specs'))).toBe(false)
 })
 
 test('diff qapısı sessiyanın başlanğıcında bağlıdır: əvvəlki sessiyada təsdiqlənməmiş kod işə düşmür (review 0.4.0)', async ($, on) => {

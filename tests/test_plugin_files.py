@@ -211,6 +211,24 @@ class TestSkills(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertIn(text, plan)
 
+    def test_skills_name_allowed_maven_goals_and_ascii_confirm(self):
+        # 0.5.18 (e2e 2026-12-23): agent icazəli goal-ları bilmədən `mvn test-compile` təklif etdi və bloklandı,
+        # "gauge:execute compile edir" deyə uydurdu. Skill hook-dakı siyahını eyni sözlərlə deməlidir
+        qa_shell = (PLUGIN_DIR / "hooks" / "policy" / "qa-shell.ts").read_text(encoding="utf-8")
+        goals = re.findall(r"'([^']+)'", re.search(r"const MAVEN_GOALS = new Set\(\[(.*?)\]\)", qa_shell).group(1))
+        self.assertIn("test-compile", goals)
+        words = re.search(r"const CONFIRM_WORDS = new Set\(\[CONFIRM_WORD, (.*?)\]\)", REGISTER).group(1)
+        for path in SKILLS:
+            _, body = frontmatter(path)
+            with self.subTest(skill=path.parent.name):
+                listed = re.search(r"Maven-də yalnız (.*?) goal-ları icazəlidir", body)
+                self.assertIsNotNone(listed)
+                self.assertEqual(re.findall(r"`([a-z:-]+)`", listed.group(1)), goals)
+                for word in re.findall(r"'([^']+)'", words):
+                    self.assertIn(f"`{word}`", body)
+        _, write = frontmatter(PLUGIN_DIR / "skills" / "write" / "SKILL.md")
+        self.assertIn("`mvn gauge:execute` təkbaşına kodu compile etmir", write)
+
     def test_git_diff_path_after_double_dash(self):
         # 0.5.16 (eval 2026-12-11): `git diff <yol>` `--`-suz rədd olunur, agent hər dəfə bir addım itirirdi
         for name in ("run", "write"):

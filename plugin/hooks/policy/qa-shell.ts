@@ -105,7 +105,9 @@ function systemPropertyReason(arg: string): string | undefined {
   return undefined
 }
 
-const MAVEN_GOALS = new Set(['test', 'verify', 'clean', 'gauge:execute'])
+// test-compile `test` fazasının alt hissəsidir: testləri işə salmır, amma compile fazasına bağlı
+// pom.xml plugin-ləri işləyir. runsTests() onu da test runner sayır: diff təsdiqi qapısının arxasındadır.
+const MAVEN_GOALS = new Set(['test', 'test-compile', 'verify', 'clean', 'gauge:execute'])
 const MAVEN_FLAGS = new Set([
   '-q', '--quiet', '-B', '--batch-mode', '-e', '--errors', '-X', '--debug', '-o', '--offline',
   '-U', '--update-snapshots', '-fae', '--fail-at-end', '-ff', '--fail-fast', '-ntp',
@@ -125,7 +127,7 @@ function mavenReason(args: string[]): string | undefined {
     } else if (MAVEN_GOALS.has(arg)) {
       goals++
     } else {
-      return `mvn ${arg}: yalnız test, verify, clean və gauge:execute`
+      return `mvn ${arg}: yalnız test, test-compile, verify, clean və gauge:execute`
     }
   }
   return goals > 0 ? undefined : 'mvn: test fazası göstərilməyib'

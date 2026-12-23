@@ -754,6 +754,8 @@ class TestAskApproval(unittest.TestCase):
         self.assertEqual(self.ask(["b", ""], tasks), [])
         self.assertIn("təhlükəni qiymətləndirməyib", self.prompts[1])
         self.assertEqual(self.ask(["b", "təsdiq"], tasks), ["A testi"])
+        self.assertEqual(self.ask(["b", "tesdiq"], tasks), ["A testi"])
+        self.assertEqual(self.ask(["b", "tesdiqq"], tasks), [])
 
     def test_missing_evidence_needs_confirm(self):
         tasks = [task("A testi", evidence_ok=False)]
@@ -1014,6 +1016,19 @@ class TestReviewAndTest(TempDirCase):
                 self.assertEqual((tests["stage"], tests["ok"]), ("tests", ok))
                 self.assertIn("FAIL: x", out)
                 self.marker.unlink()
+
+    def test_ascii_confirm_word_runs_tests(self):
+        # 0.5.18: Azərbaycan klaviaturası olmayanda "tesdiq" də qəbul olunur, başqa söz yox
+        for answer in ["tesdiq", " TESDIQ "]:
+            with self.subTest(answer=answer):
+                tests, _ = self.review([answer])
+                self.assertTrue(self.marker.exists())
+                self.marker.unlink()
+        for answer in ["tesdiqq", "tesdiq edirəm", "tesdik"]:
+            with self.subTest(answer=answer):
+                tests, _ = self.review([answer])
+                self.assertIsNone(tests)
+                self.assertFalse(self.marker.exists())
 
     def review_with_setup(self, answers, setup_code):
         setup_marker = self.tmp / "setup_ran"

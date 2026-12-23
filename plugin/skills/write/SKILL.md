@@ -14,8 +14,8 @@ Ssenari: `$ARGUMENTS`. Boşdursa, istifadəçidən soruş.
 - Bu skill işə düşəndə sessiya **QA rejiminə** keçir və plugin bunları kodla tətbiq edir:
   - yalnız test yollarına yazmaq olar: `tests/`, `test/` (məs. `src/test/java`), `specs/`, `spec/`, `__tests__/`, `*.spec`, `*.spec.*`, `*.test.*`, `*_test.*`, `test_*.py`;
   - məhsul kodu, `pom.xml` və digər manifestlər, konfiqurasiya, `.env` və layihədən kənar yollar bloklanır;
-  - Bash yalnız test runner-ləri və yalnız-oxuyan git əmrləri üçündür.
-- Bütün cavabları və aralıq mesajları istifadəçinin yazdığı dildə yaz (Azərbaycan, ingilis, rus...). Təsdiq sözü istisnadır: plugin yalnız `təsdiq` sözünü qəbul edir, istifadəçiyə məhz onu yazmağı de.
+  - Bash yalnız test runner-ləri və yalnız-oxuyan git əmrləri üçündür. Maven-də yalnız `test`, `test-compile`, `verify`, `clean` və `gauge:execute` goal-ları icazəlidir. Başqa goal və ya `-P` profili təklif etmə: lazımdırsa, istifadəçiyə öz terminalında işlətməyi de. `mvn gauge:execute` təkbaşına kodu compile etmir.
+- Bütün cavabları və aralıq mesajları istifadəçinin yazdığı dildə yaz (Azərbaycan, ingilis, rus...). Təsdiq sözü istisnadır: plugin yalnız `təsdiq` sözünü qəbul edir (Azərbaycan klaviaturası yoxdursa, `tesdiq` də olar), istifadəçiyə məhz onu yazmağı de.
 - Git əmrlərini tək-tək işlət: hər Bash çağırışında bir əmr, `|`, `&&` və `;` olmadan. Birləşdirilmiş əmr bloklanır. Faylın diff-i üçün yolu `--`-dan sonra yaz: `git diff -- <fayl>`, yoxsa plugin onu revizya sayıb bloklayır. Branch-ları və ya köhnə commit-ləri müqayisə etmək (`git diff <branch1> <branch2>`) də bloklanır: bu lazımdırsa, istifadəçiyə öz terminalında işlətməyi təklif et.
 - Bloklansan, başqa yol axtarma: yolu dəyişməyə və ya faylı başqa üsulla yazmağa cəhd etmə. Səbəbi istifadəçiyə de.
 - Faylları yalnız `Write`/`Edit` ilə dəyiş (və ya `qa-executor` ilə). Heç vaxt shell ilə fayl yaratma və dəyişmə.
@@ -98,9 +98,9 @@ Yeni testi daha etibarlı üsulla yalnız istifadəçi razılaşarsa yaz. Razıl
 
 - `git status --porcelain` və `git diff -- <dəyişən fayllar>` göstər. Yeni faylların tam məzmununu göstər. Diff-i və ya məzmunu mesajda təkrarlayanda parol və token dəyərini `<parol: mövcud testdən>` ilə əvəz et.
 - Plandan kənar fayl dəyişibsə, dayan və istifadəçiyə de.
-- İstifadəçiyə de: "Diff-ə baxın. Testlər bu kompüterdə kod icra edir. İşə salmaq üçün ayrıca mesajda yalnız `təsdiq` yazın." Layihənin qaydaları testdən əvvəl əl ilə addım tələb edirsə (məs. locator dəyişəndən sonra Maven `test-compile`), bunu da xatırlat: addım edilməsə, test köhnə faylları görər. Sonra dayan və cavabı gözlə.
+- İstifadəçiyə de: "Diff-ə baxın. Testlər bu kompüterdə kod icra edir. İşə salmaq üçün ayrıca mesajda yalnız `təsdiq` yazın." Layihənin qaydaları testdən əvvəl əl ilə addım tələb edirsə (məs. locator dəyişəndən sonra Maven `test-compile`), bunu da xatırlat: addım edilməsə, test köhnə faylları görər. Maven `test-compile` QA rejimində icazəlidir: onu işə salma əmrinə əlavə et, məs. `mvn test-compile gauge:execute -DspecsDir=specs`. Sonra dayan və cavabı gözlə.
 - Bu qapını plugin kodla tətbiq edir. Agent fayl yazandan sonra, eləcə də təsdiqdən sonra repo-da hər hansı dəyişiklik olanda, test runner-ləri istifadəçinin öz `təsdiq` mesajına qədər bloklanır. Seçim düyməsi və ya başqa sözlə verilən cavab qapını açmır, ona görə təsdiqi seçim sualı ilə istəmə.
-- **`təsdiq` istəmisənsə, yalnız `təsdiq` sözü ilə davam et.** "bəli", "ok", "run et" və ya başqa cavab gəlsə, testi işə salma: yenidən yalnız `təsdiq` yazmağı xahiş et.
+- **`təsdiq` istəmisənsə, yalnız `təsdiq` və ya `tesdiq` sözü ilə davam et.** "bəli", "ok", "run et" və ya başqa cavab gəlsə, testi işə salma: yenidən yalnız `təsdiq` yazmağı xahiş et.
 
 ## 5. İşə sal və yekun
 
