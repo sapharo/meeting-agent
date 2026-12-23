@@ -64,7 +64,8 @@ Ssenaridə gözlənilən nəticənin mənbəyi yoxdursa, əvvəlcə tələbin m�
   - Test case-də dırnaqdakı mətn (mesaj, düymə adı, dəyər) hərfi köçürülür: ə, ş, ğ hərflərini, registri və boşluqları dəyişmə.
   - Login sətirlərində parolun yerinə `<parol: mövcud testdən>` yaz;
 - yeni lazım olan step-lər və Page Object-lər;
-- login lazımdırsa, hansı mövcud testdən köçürüləcəyi (fayl və sətir), parolun yerinə `<parol: mövcud testdən>`.
+- login lazımdırsa, hansı mövcud testdən köçürüləcəyi (fayl və sətir), parolun yerinə `<parol: mövcud testdən>`;
+- testin necə işə salınacağı: `qa_detect`-in `filters` şablonu. `notes`-u oxu. İstənən filtr `filters`-də yoxdursa, əmr uydurma: `notes`-dakı səbəbi planda de (məs. tək spec seçmək olmur, bütün spec-lər işə düşəcək) və alternativi təklif et (məs. yeni ssenariyə tag verib tag filtri ilə işə salmaq).
 
 Yeni asılılıq (`pom.xml`) və ya konfiqurasiya dəyişikliyi lazımdırsa, onu etmə: istifadəçiyə nəyin lazım olduğunu de, o özü əlavə edəcək.
 

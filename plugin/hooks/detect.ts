@@ -55,6 +55,32 @@ function parseJson(text: string | undefined): Record<string, unknown> | undefine
 const keysOf = (value: unknown): string[] =>
   typeof value === 'object' && value !== null ? Object.keys(value) : []
 
+/** Şablonlarımızın -D ilə verdiyi gauge-maven-plugin parametrləri. */
+const GAUGE_FILTER_PARAMS = ['specsDir', 'tags'] as const
+type GaugeFilterParam = (typeof GAUGE_FILTER_PARAMS)[number]
+
+/**
+ * gauge-maven-plugin-in plugin səviyyəsindəki <configuration>-da sabit yazılmış parametrlər.
+ * Maven-də açıq konfiqurasiya -D-dən üstündür: belə parametri komanda sətrindən dəyişmək olmur
+ * (e2e 2026-12-23: -DspecsDir=<spec> verildi, pom-dakı bütün spec-lər işə düşdü).
+ * Sabit deyil: konfiqurasiyada yoxdur və ya dəyər eyniadlı property-dir (`${specsDir}`).
+ * <execution> konfiqurasiyası CLI-dən çağırılan gauge:execute-ə aid deyil. Dəyərlər qaytarılmır.
+ */
+function fixedGaugeParams(pom: string): GaugeFilterParam[] {
+  const xml = pom.replace(/<!--[\s\S]*?-->/g, '')
+  const fixed = new Set<GaugeFilterParam>()
+  for (const [block] of xml.matchAll(/<plugin>(?:(?!<\/plugin>)[\s\S])*<\/plugin>/g)) {
+    if (!artifact('gauge-maven-plugin').test(block)) continue
+    const pluginLevel = block.replace(/<executions>[\s\S]*?<\/executions>/g, '')
+    const configuration = /<configuration>([\s\S]*?)<\/configuration>/.exec(pluginLevel)?.[1] ?? ''
+    for (const param of GAUGE_FILTER_PARAMS) {
+      const value = new RegExp(`<${param}\\s*/>|<${param}>([\\s\\S]*?)</${param}>`).exec(configuration)
+      if (value !== null && value[1]?.trim() !== `\${${param}}`) fixed.add(param)
+    }
+  }
+  return [...fixed]
+}
+
 export async function detect(probe: Probe): Promise<Detection> {
   const frameworks: Framework[] = []
   const seleniumEvidence: string[] = []
@@ -87,18 +113,32 @@ export async function detect(probe: Probe): Promise<Detection> {
   const gaugeReports = ['reports/html-report/index.html', 'reports/xml-report/result.xml', 'logs/gauge.log']
 
   if (gaugeMavenPlugin) {
+    const fixed = fixedGaugeParams(pom ?? '')
+    const specsFixed = fixed.includes('specsDir')
+    const tagsFixed = fixed.includes('tags')
     frameworks.push({
       id: 'gauge-maven',
       evidence: ['pom.xml: gauge-maven-plugin', ...(isGauge ? [`manifest.json: Language=${gaugeLanguage}`] : []),
-        ...(hasSpecs ? ['specs/'] : [])],
+        ...(hasSpecs ? ['specs/'] : []), ...fixed.map(p => `pom.xml: gauge-maven-plugin <${p}> sabitdir`)],
       // gauge:execute təkbaşına compile etmir: step-lər və locator-lar target/test-classes-dən oxunur
       command: 'mvn test-compile gauge:execute -DspecsDir=specs',
       filters: {
-        tag: 'mvn test-compile gauge:execute -DspecsDir=specs -Dtags="<tag>"',
-        spec: 'mvn test-compile gauge:execute -DspecsDir=<spec faylı, məs. specs/login.spec>',
+        ...(tagsFixed ? {} : { tag: 'mvn test-compile gauge:execute -DspecsDir=specs -Dtags="<tag>"' }),
+        ...(specsFixed ? {} : { spec: 'mvn test-compile gauge:execute -DspecsDir=<spec faylı, məs. specs/login.spec>' }),
       },
       reports: gaugeReports,
     })
+    if (specsFixed) {
+      notes.push('pom.xml-də gauge-maven-plugin <specsDir> sabit yazılıb: -DspecsDir nəzərə alınmır, hər işə ' +
+        'salma pom-dakı qovluğun bütün spec-lərini işlədir. Tək spec seçmək olmur. ' +
+        (tagsFixed ? '' : 'Ssenarini tag ilə filtr et (tag şablonu) və ya ') +
+        'istifadəçiyə pom-da dəyəri ${specsDir} property-si etməyi təklif et. Bunu planda, işə salmadan əvvəl de.')
+    }
+    if (tagsFixed) {
+      notes.push('pom.xml-də gauge-maven-plugin <tags> sabit yazılıb: -Dtags nəzərə alınmır, tag ilə filtr ' +
+        'etmək olmur. İstifadəçiyə pom-da dəyəri ${tags} property-si etməyi təklif et. Bunu planda, işə ' +
+        'salmadan əvvəl de.')
+    }
   } else if (isGauge) {
     frameworks.push({
       id: 'gauge',

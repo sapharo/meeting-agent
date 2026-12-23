@@ -229,6 +229,16 @@ class TestSkills(unittest.TestCase):
         _, write = frontmatter(PLUGIN_DIR / "skills" / "write" / "SKILL.md")
         self.assertIn("`mvn gauge:execute` təkbaşına kodu compile etmir", write)
 
+    def test_missing_filter_and_notes_are_told_before_running(self):
+        # 0.5.20 (e2e 2026-12-23): pom-da sabit specsDir; agent "yalnız bu spec" dedi, 4 spec (7 dəq.) işə düşdü.
+        # qa_detect indi belə filtri vermir və səbəbi `notes`-da yazır: agent bunu işə salmadan əvvəl deməlidir
+        for name in ("run", "write"):
+            with self.subTest(skill=name):
+                _, body = frontmatter(PLUGIN_DIR / "skills" / name / "SKILL.md")
+                self.assertIn("`notes`", body)
+                self.assertIn("`filters`-də yoxdursa", body)
+                self.assertIn("əmr uydurma", body)
+
     def test_git_diff_path_after_double_dash(self):
         # 0.5.16 (eval 2026-12-11): `git diff <yol>` `--`-suz rədd olunur, agent hər dəfə bir addım itirirdi
         for name in ("run", "write"):

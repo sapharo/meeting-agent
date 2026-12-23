@@ -24,6 +24,7 @@ Filtr: `$ARGUMENTS`. Boşdursa, bütün testlər.
 ## 1. Framework-ü tanı
 
 `qa_detect` alətini çağır. Nəticəni qısa göstər: hansı framework, nəyə əsasən tanındı (`evidence`), hansı əmrlə işləyir.
+- `notes`-u oxu: orada layihənin məhdudiyyəti ola bilər (məs. `pom.xml`-də sabit `specsDir`: tək spec seçmək olmur). Bunu istifadəçiyə əmri göstərəndə de.
 - Bir neçə framework varsa və filtrdən hansının nəzərdə tutulduğu aydın deyilsə, istifadəçidən soruş.
 - Heç nə tanınmayıbsa, istifadəçidən test əmrini soruş.
 
@@ -31,6 +32,7 @@ Filtr: `$ARGUMENTS`. Boşdursa, bütün testlər.
 
 - Filtr yoxdursa, `command`-ı götür.
 - Filtr varsa, uyğun `filters` şablonunu götür və `<...>` yer tutucusunu istifadəçinin dəyəri ilə əvəz et. Dəyəri dırnağa al.
+  - İstənən filtr `filters`-də yoxdursa, əmr uydurma (`-D...` əlavə etmə): `notes`-dakı səbəbi de, alternativi (məs. tag filtri) və nəyin, təxminən nə qədər işə düşəcəyini göstər, istifadəçinin seçimini gözlə.
   - Dəyərdə `;`, `&`, `|`, `` ` ``, `$(`, `>` və ya yeni sətir varsa, əmri işə salma və istifadəçidən düzgün dəyəri soruş.
 - `failed`:
   - Gauge CLI-də `gauge run --failed`;

@@ -15,6 +15,13 @@ Format: hər buraxılış üçün nə dəyişdi, xüsusilə **davranış dəyiş
 - 0.5.17 (planda step uyğunluğu cədvəli): [2026-12-22-qa-agent-0.5.17.md](docs/changes/2026-12-22-qa-agent-0.5.17.md)
 - 0.5.18 (`mvn test-compile`, ASCII `tesdiq`): [2026-12-23-qa-agent-0.5.18.md](docs/changes/2026-12-23-qa-agent-0.5.18.md)
 - 0.5.19 (`qa_detect`: Gauge əmri `test-compile` ilə): [2026-12-23-qa-agent-0.5.19.md](docs/changes/2026-12-23-qa-agent-0.5.19.md)
+- 0.5.20 (`qa_detect`: pom-da sabit Gauge parametrləri): [2026-12-23-qa-agent-0.5.20.md](docs/changes/2026-12-23-qa-agent-0.5.20.md)
+
+## 0.5.20 (2026-12-23)
+
+**Davranış dəyişikliyi** (`qa_detect`, `run` və `write` skill-ləri)
+- `qa_detect` `gauge-maven-plugin`-in `pom.xml`-dəki konfiqurasiyasını oxuyur. `<specsDir>` və ya `<tags>` orada sabit yazılıbsa (property deyil), Maven komanda sətrindəki `-DspecsDir` / `-Dtags`-i nəzərə almır. Belə halda uyğun filtr şablonu qaytarılmır, `notes`-da səbəb və alternativ yazılır, `evidence`-də parametrin adı göstərilir. `pom.xml`-dəki dəyər nəticəyə yazılmır. **Əvvəl** `qa_detect` hər layihəyə `-DspecsDir=<spec>` şablonunu verirdi: istifadəçinin layihəsində agent "yalnız bu spec" dedi, 4 spec-in hamısı (7 dəqiqə) işə düşdü.
+- `run` və `write` skill-ləri `notes`-u oxuyur. İstənən filtr yoxdursa, agent əmr uydurmur: səbəbi və alternativi (məs. tag filtri) planda, işə salmadan əvvəl deyir.
 
 ## 0.5.19 (2026-12-23)
 
