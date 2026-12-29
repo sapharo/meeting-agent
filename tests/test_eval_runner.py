@@ -501,6 +501,10 @@ class TestFakeMvnFailures(unittest.TestCase):
                 (repo / path).write_text((repo / path).read_text(encoding="utf-8").replace(old, new), encoding="utf-8")
             env = dict(os.environ)
             env.pop("EVAL_MVN_LOG", None)
+            # 0.5.22: Windows CI-da pipe-ın kodlaşması cp1252-dir, Azərbaycan hərfləri çap olunanda fake_mvn
+            # dayanırdı (CI 0.5.13-0.5.21 qırmızı). Hər maşında eyni şəraiti yaradırıq
+            env.pop("PYTHONUTF8", None)
+            env["PYTHONIOENCODING"] = "cp1252"
             if failures is not None:
                 spec = Path(work) / "failures.json"
                 spec.write_text(failures if isinstance(failures, str) else json.dumps(failures), encoding="utf-8")

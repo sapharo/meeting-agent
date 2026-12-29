@@ -17,6 +17,7 @@ Format: hər buraxılış üçün nə dəyişdi, xüsusilə **davranış dəyiş
 - 0.5.19 (`qa_detect`: Gauge əmri `test-compile` ilə): [2026-12-23-qa-agent-0.5.19.md](docs/changes/2026-12-23-qa-agent-0.5.19.md)
 - 0.5.20 (`qa_detect`: pom-da sabit Gauge parametrləri): [2026-12-23-qa-agent-0.5.20.md](docs/changes/2026-12-23-qa-agent-0.5.20.md)
 - 0.5.21 (sessiyadan kənar vəd yoxdur): [2026-12-23-qa-agent-0.5.21.md](docs/changes/2026-12-23-qa-agent-0.5.21.md)
+- CI Windows job-ları, `fake_mvn` kodlaşması (plugin-ə getmir): [2026-12-29-ci-windows-encoding.md](docs/changes/2026-12-29-ci-windows-encoding.md)
 
 ## 0.5.21 (2026-12-23)
 

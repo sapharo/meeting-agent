@@ -149,6 +149,10 @@ def is_failure(failure: dict) -> bool:
 
 
 def main() -> int:
+    # Windows-da pipe-ın kodlaşması sistemin kod səhifəsidir (cp1252): Azərbaycan hərfləri olan
+    # mesaj çap olunanda UnicodeEncodeError ilə dayanırdı (CI 0.5.13-0.5.21)
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8")
     args = sys.argv[1:]
     log = os.environ.get("EVAL_MVN_LOG")
     if log:
