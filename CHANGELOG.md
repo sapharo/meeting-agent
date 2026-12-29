@@ -18,6 +18,15 @@ Format: hər buraxılış üçün nə dəyişdi, xüsusilə **davranış dəyiş
 - 0.5.20 (`qa_detect`: pom-da sabit Gauge parametrləri): [2026-12-23-qa-agent-0.5.20.md](docs/changes/2026-12-23-qa-agent-0.5.20.md)
 - 0.5.21 (sessiyadan kənar vəd yoxdur): [2026-12-23-qa-agent-0.5.21.md](docs/changes/2026-12-23-qa-agent-0.5.21.md)
 - CI Windows job-ları, `fake_mvn` kodlaşması (plugin-ə getmir): [2026-12-29-ci-windows-encoding.md](docs/changes/2026-12-29-ci-windows-encoding.md)
+- 0.5.22 (`qa_detect`: `combine.*` atributları; böyük hərflə `TƏSDİQ`; `test_no_email` təcridi): [2026-12-29-qa-agent-0.5.22.md](docs/changes/2026-12-29-qa-agent-0.5.22.md)
+
+## 0.5.22 (2026-12-29)
+
+**Davranış dəyişikliyi** (`qa_detect`)
+- `gauge-maven-plugin` konfiqurasiyasında Maven-in `combine.self` / `combine.children` atributlu teqləri də tanınır: `<configuration combine.children="append">`, `<specsDir combine.self="override">`. **Əvvəl** belə teqlərdə `<specsDir>` / `<tags>` sabit olsa da görünmürdü və `qa_detect` işləməyən filtr şablonunu qaytarırdı.
+
+**Davranış dəyişikliyi** (təsdiq qapısı: hook və `meeting_agent.py`)
+- Böyük hərflə `TƏSDİQ` (və `İ`-li başqa yazılışlar, məs. `TESDİQ`) təsdiq kimi qəbul olunur. Söz siyahısı dəyişməyib: yalnız `təsdiq` / `tesdiq`, dəqiq uyğunluq. **Əvvəl** `İ` kiçik hərfə `i̇` (i + U+0307) kimi çevrildiyi üçün `TƏSDİQ` rədd olunurdu və test işə düşmürdü.
 
 ## 0.5.21 (2026-12-23)
 

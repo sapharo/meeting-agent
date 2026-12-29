@@ -724,6 +724,11 @@ CONFIRM_WORD = "təsdiq"
 CONFIRM_WORDS = frozenset({CONFIRM_WORD, "tesdiq"})
 
 
+def is_confirm_word(answer: str) -> bool:
+    """Cavab dəqiq təsdiq sözüdürmü. Böyük "İ" lower()-də "i̇" (i + U+0307) olur, ona görə əvvəl "i" edilir."""
+    return answer.strip().replace("İ", "i").lower() in CONFIRM_WORDS
+
+
 def task_warnings(t: dict, patterns: list[str]) -> list[str]:
     """Açıq "təsdiq" tələb edən səbəblər (model təhlükəli işarələyibsə, tapşırıq onsuz da keçilir)."""
     warnings = []
@@ -758,7 +763,7 @@ def confirm(reasons: list[str]) -> bool:
         return True
     answer = input(safe(f"    Diqqət: {'; '.join(reasons)}. "
                         f"İcra üçün '{CONFIRM_WORD}' yazın, keçmək üçün Enter: "))
-    if answer.strip().lower() in CONFIRM_WORDS:
+    if is_confirm_word(answer):
         return True
     print("    Keçildi.")
     return False
@@ -1081,7 +1086,7 @@ def review_and_test(repo: str, workdir: str, base_sha: str, branch: str,
                        f"sonra işə salmaq üçün '{CONFIRM_WORD}' yazın, keçmək üçün Enter: ")
     except EOFError:
         answer = ""
-    if answer.strip().lower() not in CONFIRM_WORDS:
+    if not is_confirm_word(answer):
         print("Testlər işə salınmadı.")
         log.write("tests", ran=False)
         return None

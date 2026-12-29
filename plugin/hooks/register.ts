@@ -394,7 +394,8 @@ export const register: Register = on => {
   on('prompt.submit', async ($, e, next) => {
     const fromPerson = HUMAN_ORIGINS.has(e.origin?.kind ?? '')
     const isConfirm = fromPerson && e.isMeta !== true && e.command === undefined &&
-      CONFIRM_WORDS.has(e.text.trim().toLowerCase())
+      // böyük "İ" toLowerCase()-də "i̇" (i + U+0307) olur: "TƏSDİQ" də qəbul olunsun
+      CONFIRM_WORDS.has(e.text.trim().replace(/İ/g, 'i').toLowerCase())
     if (isConfirm && (await $.state.get(QA_MODE)).value === true) {
       // təsdiqlənən vəziyyət əvvəl yazılır: ikinci addım alınmasa, qapı bağlı qalır
       const root = await projectRoot($)

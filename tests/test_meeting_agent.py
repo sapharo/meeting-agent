@@ -508,7 +508,7 @@ class TestCheckRepo(TempDirCase):
         home = self.tmp / "home"
         home.mkdir()
         env = {"HOME": str(home), "USERPROFILE": str(home), "GIT_CONFIG_NOSYSTEM": "1",
-               "XDG_CONFIG_HOME": str(home)}
+               "XDG_CONFIG_HOME": str(home), "GIT_CONFIG_GLOBAL": str(home / ".gitconfig")}
         with mock.patch.dict(os.environ, env):
             with self.assertRaisesRegex(ma.ConfigError, "user.email"):
                 ma.check_repo(repo)
@@ -756,6 +756,9 @@ class TestAskApproval(unittest.TestCase):
         self.assertEqual(self.ask(["b", "təsdiq"], tasks), ["A testi"])
         self.assertEqual(self.ask(["b", "tesdiq"], tasks), ["A testi"])
         self.assertEqual(self.ask(["b", "tesdiqq"], tasks), [])
+        # 0.5.22: Azərbaycan böyük "İ" hərfi lower()-də "i̇" olur, "TƏSDİQ" də qəbul olunur
+        self.assertEqual(self.ask(["b", " TƏSDİQ "], tasks), ["A testi"])
+        self.assertEqual(self.ask(["b", "TƏSDİQ EDİRƏM"], tasks), [])
 
     def test_missing_evidence_needs_confirm(self):
         tasks = [task("A testi", evidence_ok=False)]
@@ -1019,12 +1022,12 @@ class TestReviewAndTest(TempDirCase):
 
     def test_ascii_confirm_word_runs_tests(self):
         # 0.5.18: Azərbaycan klaviaturası olmayanda "tesdiq" də qəbul olunur, başqa söz yox
-        for answer in ["tesdiq", " TESDIQ "]:
+        for answer in ["tesdiq", " TESDIQ ", "TƏSDİQ", "Təsdİq", "TESDİQ"]:
             with self.subTest(answer=answer):
                 tests, _ = self.review([answer])
                 self.assertTrue(self.marker.exists())
                 self.marker.unlink()
-        for answer in ["tesdiqq", "tesdiq edirəm", "tesdik"]:
+        for answer in ["tesdiqq", "tesdiq edirəm", "tesdik", "TƏSDİQ EDİRƏM", "İ"]:
             with self.subTest(answer=answer):
                 tests, _ = self.review([answer])
                 self.assertIsNone(tests)

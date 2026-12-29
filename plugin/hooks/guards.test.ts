@@ -661,6 +661,21 @@ test('0.5.18: test-compile də qapının arxasındadır, "tesdiq" (ASCII) qapın
   expect(denied(await bash('mvn clean test-compile gauge:execute -DspecsDir=specs'))).toBe(false)
 })
 
+test('0.5.22: böyük hərflə "TƏSDİQ" qapını açır ("İ" toLowerCase-də "i̇" olur), başqa söz açmır', async ($, on) => {
+  engine(on)
+  const bash = (command: string) => $.tool.call({ tool: 'Bash', command })
+  for (const text of ['TƏSDİQ', ' Təsdİq ', 'TESDİQ']) {
+    await enableQaMode($, { confirmed: true })
+    expect(denied(await write($, '/repo/tests/test_new.py'))).toBe(false)
+    for (const wrong of ['TƏSDİQ EDİRƏM', 'İ', 'TƏSDİQQ']) {
+      await confirm($, wrong, 'composer')
+      expect({ wrong, denied: denied(await bash('mvn test')) }).toEqual({ wrong, denied: true })
+    }
+    await confirm($, text, 'composer')
+    expect({ text, denied: denied(await bash('mvn test')) }).toEqual({ text, denied: false })
+  }
+})
+
 test('diff qapısı sessiyanın başlanğıcında bağlıdır: əvvəlki sessiyada təsdiqlənməmiş kod işə düşmür (review 0.4.0)', async ($, on) => {
   engine(on)
   const bash = (command: string) => $.tool.call({ tool: 'Bash', command })

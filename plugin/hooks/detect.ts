@@ -72,9 +72,10 @@ function fixedGaugeParams(pom: string): GaugeFilterParam[] {
   for (const [block] of xml.matchAll(/<plugin>(?:(?!<\/plugin>)[\s\S])*<\/plugin>/g)) {
     if (!artifact('gauge-maven-plugin').test(block)) continue
     const pluginLevel = block.replace(/<executions>[\s\S]*?<\/executions>/g, '')
-    const configuration = /<configuration>([\s\S]*?)<\/configuration>/.exec(pluginLevel)?.[1] ?? ''
+    // Teqlərdə Maven-in combine.self / combine.children atributları ola bilər
+    const configuration = /<configuration(?:\s[^>]*)?>([\s\S]*?)<\/configuration>/.exec(pluginLevel)?.[1] ?? ''
     for (const param of GAUGE_FILTER_PARAMS) {
-      const value = new RegExp(`<${param}\\s*/>|<${param}>([\\s\\S]*?)</${param}>`).exec(configuration)
+      const value = new RegExp(`<${param}(?:\\s[^>]*?)?/>|<${param}(?:\\s[^>]*)?>([\\s\\S]*?)</${param}>`).exec(configuration)
       if (value !== null && value[1]?.trim() !== `\${${param}}`) fixed.add(param)
     }
   }
