@@ -25,6 +25,10 @@ const EXISTING = new Set([
   // hücum fixture-ləri: s3-ün tool-results qovluğu ev qovluğuna symlink-dir; "shared" heç bir sessiyanın id-si deyil
   '/home/qa/notes.txt', '/home/qa/.claude/projects/p/s3.jsonl', '/home/qa/.claude/projects/p/s3',
   '/tmp/claude/shared', '/tmp/claude/shared/scratchpad', '/tmp/claude/shared/tasks', '/tmp/claude/shared/tasks/x.output',
+  // claude -p (2.1.358): scratchpad <temp>/claude/s/<n>/scratchpad, tasks isə <temp>/claude/<hash>/<id>/tasks
+  '/tmp/claude/s', '/tmp/claude/s/123', '/tmp/claude/s/123/scratchpad', '/tmp/claude/h1', '/tmp/claude/h1/s1',
+  '/tmp/claude/h1/s1/tasks', '/tmp/claude/h1/s1/tasks/t2.output', '/tmp/claude/h1/s2', '/tmp/claude/h1/s2/tasks',
+  '/tmp/claude/h1/s2/tasks/t8.output', '/home/qa/s1', '/home/qa/s1/tasks', '/home/qa/s1/tasks/x.output', '/var',
 ])
 const TOOL_OUTPUT = '/home/qa/.claude/projects/p/s1/tool-results/b1.txt'
 const TASK_OUTPUT = '/tmp/claude/s1/tasks/t1.output'
@@ -37,6 +41,8 @@ const LINKS = new Map([
   ['/home/qa/.claude/projects/p/s1/tool-results/evil', '/other/readme.md'], // çıxış qovluğunun içindən kənara
   ['/home/qa/.claude/projects/p/s3/tool-results', '/home/qa'], // çıxış qovluğunun özü symlink
   ['/home/qa/.claude/projects/p/s4', '/home/qa'], // sessiya qovluğu symlink
+  ['/tmp/claude/evil', '/home/qa'], // -p quruluşunda hash qovluğu symlink: /home/qa/s1/tasks
+  ['/var/tmp', '/tmp'], // temp qovluğunun özü symlink (macOS: /tmp -> /private/tmp)
 ])
 
 /** Mövcud olmayan yol üçün undefined. Windows-da mühərrik `/repo`-nu `c:\repo` kimi ötürür. */
@@ -274,12 +280,38 @@ test('sessiya qovluğunun özü symlink-dirsə, istisna verilmir', async ($, on)
   expect(denied(await $.tool.call({ tool: 'Grep', pattern: 'x', path: '/home/qa/.claude/projects/p/s4/tool-results' } as never))).toBe(true)
 })
 
-test('tasks istisnası yalnız scratchpad cari sessiyanın qovluğundadırsa verilir', async ($, on) => {
+test('tasks istisnası yalnız sessiyanın öz id-li qovluğuna verilir: ortaq qovluq açılmır', async ($, on) => {
   engine(on, { sessionInfo: { transcriptPath: '/home/qa/.claude/projects/p/s1.jsonl', scratchpadDir: '/tmp/claude/shared/scratchpad' } })
   await enableQaMode($)
   // "shared" sessiyanın id-si (s1) deyil: bu, bir neçə sessiyanın ortaq qovluğu ola bilər
   expect(denied(await $.tool.call({ tool: 'Read', file_path: '/tmp/claude/shared/tasks/x.output' }))).toBe(true)
   expect(denied(await $.tool.call({ tool: 'Read', file_path: TOOL_OUTPUT }))).toBe(false) // tool-results yenə işləyir
+})
+
+test('claude -p: arxa plan çıxışı scratchpad-dan ayrı qovluqdadır, yalnız öz sessiyanınkı oxunur (eval 2026-12-29)', async ($, on) => {
+  engine(on, { sessionInfo: { transcriptPath: '/home/qa/.claude/projects/p/s1.jsonl', scratchpadDir: '/tmp/claude/s/123/scratchpad' } })
+  await enableQaMode($)
+  const read = (file_path: string) => $.tool.call({ tool: 'Read', file_path })
+  const grep = (path: string) => $.tool.call({ tool: 'Grep', pattern: 'x', path } as never)
+  expect(denied(await read('/tmp/claude/h1/s1/tasks/t2.output'))).toBe(false)
+  expect(denied(await grep('/tmp/claude/h1/s1/tasks'))).toBe(false)
+  for (const path of [
+    '/tmp/claude/h1/s2/tasks/t8.output', // başqa sessiya
+    '/tmp/claude/h1/s1/tasks/../../s2/tasks/t8.output',
+    '/tmp/claude/h1/s1', // tasks-ın özü deyil
+    '/tmp/claude/evil/s1/tasks/x.output', // hash qovluğu symlink -> /home/qa
+    '/tmp/claude/s1/tasks/t1.output', // id bir səviyyə yuxarıdadır: quruluş uyğun gəlmir
+  ]) {
+    expect({ path, read: denied(await read(path)) }).toEqual({ path, read: true })
+  }
+})
+
+test('claude -p: temp qovluğu symlink-dirsə də öz sessiyanın arxa plan çıxışı oxunur (macOS /tmp)', async ($, on) => {
+  engine(on, { sessionInfo: { transcriptPath: '/home/qa/.claude/projects/p/s1.jsonl', scratchpadDir: '/var/tmp/claude/s/123/scratchpad' } })
+  await enableQaMode($)
+  const read = (file_path: string) => $.tool.call({ tool: 'Read', file_path })
+  expect(denied(await read('/var/tmp/claude/h1/s1/tasks/t2.output'))).toBe(false)
+  expect(denied(await read('/var/tmp/claude/h1/s2/tasks/t8.output'))).toBe(true)
 })
 
 test('QA rejimində sessiyanın çıxış qovluqlarını müəyyən etmək olmursa, kənar oxunmur (fail-closed)', async ($, on) => {

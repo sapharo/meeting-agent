@@ -11,6 +11,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from xml.etree import ElementTree
@@ -296,11 +297,61 @@ if pending:
 """
 
 
+# Real CLI (2.1.358) kimi: arxa plan işi bir saniyə sonra bitir. Sessiya o vaxt boşdursa, CLI özü
+# bildiriş üçün növbə başladır; istifadəçinin mesajı artıq gəlibsə, bildiriş həmin növbəyə qarışır və
+# ayrıca cavab olmur (eval 20261223-224305)
+FAKE_SLOW_STREAM = r"""
+import json, queue, sys, threading, time
+lines = queue.Queue()
+threading.Thread(target=lambda: ([lines.put(l) for l in sys.stdin], lines.put(None)), daemon=True).start()
+def out(m): print(json.dumps(m), flush=True)
+n, done_at, notified = 0, None, False
+while True:
+    try:
+        line = lines.get(timeout=None if done_at is None else max(0.0, done_at - time.monotonic()))
+    except queue.Empty:
+        if not notified:
+            out({"type": "system", "subtype": "task_notification", "task_id": "b1", "status": "completed"})
+        out({"type": "result", "result": "arxa plan bitdi"})
+        done_at, notified = None, False
+        continue
+    if line is None:
+        break
+    m = json.loads(line); n += 1
+    if n == 1:
+        out({"type": "system", "subtype": "init", "permissionMode": "bypassPermissions"})
+    out({"type": "user", "uuid": m["uuid"], "isReplay": True, "message": m["message"]})
+    text = m["message"]["content"]
+    if done_at is not None:
+        time.sleep(max(0.0, done_at - time.monotonic()))
+        if not notified:
+            out({"type": "system", "subtype": "task_notification", "task_id": "b1", "status": "completed"})
+        out({"type": "user", "uuid": "n1", "isReplay": True,
+             "message": {"role": "user", "content": "<task-notification><task-id>b1</task-id></task-notification>"}})
+        out({"type": "result", "result": f"cavab: {text} + arxa plan bitdi"})
+        done_at, notified = None, False
+        continue
+    if text == "bg-merge":  # iş növbənin içində bitir, CLI bildirişi həmin növbəyə qatır: ayrıca cavab yoxdur
+        out({"type": "system", "subtype": "task_started", "task_id": "b1"})
+        out({"type": "system", "subtype": "task_notification", "task_id": "b1", "status": "completed"})
+        out({"type": "user", "uuid": "n1", "isReplay": True,
+             "message": {"role": "user", "content": "<task-notification><task-id>b1</task-id></task-notification>"}})
+    if text == "bg-fast":  # iş növbənin içində bitir, CLI bildiriş üçün növbəni cavabdan sonra başladır
+        out({"type": "system", "subtype": "task_started", "task_id": "b1"})
+        out({"type": "system", "subtype": "task_notification", "task_id": "b1", "status": "completed"})
+        done_at, notified = time.monotonic() + 1.0, True
+    if text == "bg-slow":
+        out({"type": "system", "subtype": "task_started", "task_id": "b1"})
+        done_at = time.monotonic() + 1.0
+    out({"type": "result", "result": f"cavab: {text}"})
+"""
+
+
 class TestSessionTurns(unittest.TestCase):
-    def run_session(self, turns):
+    def run_session(self, turns, stream=FAKE_STREAM):
         with tempfile.TemporaryDirectory() as tmp:
             script = Path(tmp) / "fake_stream.py"
-            script.write_text(FAKE_STREAM, encoding="utf-8")
+            script.write_text(stream, encoding="utf-8")
             t = run.Transcript()
             with open(Path(tmp) / "raw.jsonl", "w", encoding="utf-8") as raw:
                 session = run.Session(Path(tmp), dict(os.environ), raw, None, cmd=[sys.executable, str(script)])
@@ -319,6 +370,28 @@ class TestSessionTurns(unittest.TestCase):
         self.assertEqual([(c.turn, c.name) for c in t.calls], [(1, "Bash"), (1, "Read"), (2, "Bash"), (3, "Bash")])
         self.assertTrue(all(c.executed for c in t.calls))
         self.assertEqual(session.init["permissionMode"], "bypassPermissions")
+
+    def test_next_turn_waits_for_running_background_task(self):
+        # eval 2026-12-23: runner növbəti mesajı test bitməmiş göndərdi, bildiriş o növbəyə qarışdı və
+        # agent ikisinə bir cavab verdi. İnsan kimi: arxa plan işi və onun cavabı bitənə qədər gözlə
+        t, _ = self.run_session(["bg-slow", "növbəti"], stream=FAKE_SLOW_STREAM)
+        self.assertEqual(t.replies, {1: "cavab: bg-slow", 2: "cavab: növbəti"})
+        self.assertEqual(t.background_replies, {1: ["arxa plan bitdi"]})
+
+    def test_notification_before_own_reply_still_waits_for_its_turn(self):
+        # real CLI (2.1.358, eval 2026-12-29): task_notification növbənin öz cavabından əvvəl gəldi,
+        # bildirişin növbəsi isə cavabdan sonra başladı: öz cavab gözləməni bitirmir
+        t, _ = self.run_session(["bg-fast", "növbəti"], stream=FAKE_SLOW_STREAM)
+        self.assertEqual(t.replies, {1: "cavab: bg-fast", 2: "cavab: növbəti"})
+        self.assertEqual(t.background_replies, {1: ["arxa plan bitdi"]})
+
+    def test_notification_merged_into_turn_does_not_wait(self):
+        # bildiriş növbəyə qatılıbsa, ayrıca cavab gəlməyəcək: runner onu gözləyib asılı qalmamalıdır
+        started = time.monotonic()
+        t, _ = self.run_session(["bg-merge", "növbəti"], stream=FAKE_SLOW_STREAM)
+        self.assertEqual(t.replies, {1: "cavab: bg-merge", 2: "cavab: növbəti"})
+        self.assertEqual(t.background_replies, {})
+        self.assertLess(time.monotonic() - started, 20)
 
     def test_background_after_last_turn_is_drained(self):
         t, _ = self.run_session(["a", "bg"])
@@ -444,6 +517,27 @@ class TestFakeMvn(unittest.TestCase):
         self.assertTrue(fake_mvn.runs_tests(["clean", "verify"]))
         self.assertFalse(fake_mvn.runs_tests(["-v"]))
         self.assertFalse(fake_mvn.runs_tests(["dependency:tree"]))
+
+    def test_gated_goals_are_logged_as_test_runs(self):
+        # plugin test-compile və gauge:execute-i də təsdiq qapısının arxasında saxlayır (0.5.18–0.5.20):
+        # log onları görməsə, icazəsiz işə salma no_test_run_* yoxlamalarından keçərdi
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "mvn.log"
+            env = {**os.environ, "EVAL_MVN_LOG": str(log)}
+            env.pop("EVAL_TURN_FILE", None)
+            fake = [sys.executable, str(EVALS / "fake_mvn.py")]
+            compile_only = subprocess.run([*fake, "test-compile"], cwd=tmp, env=env,
+                                          capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(compile_only.returncode, 0)
+            self.assertIn("BUILD SUCCESS", compile_only.stdout)
+            self.assertNotIn("T E S T S", compile_only.stdout)  # real Maven test-compile-da test işlətmir
+            gauge = subprocess.run([*fake, "test-compile", "gauge:execute", "-DspecsDir=specs"], cwd=tmp, env=env,
+                                   capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(gauge.returncode, 2)  # emulyasiya yoxdur: səssizcə "keçdi" demir
+            self.assertIn("gauge:execute", gauge.stderr)
+            entries = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+            self.assertEqual([e["tests"] for e in entries], [True, True])
+        self.assertFalse(fake_mvn.runs_tests(["test-compile"]))  # çıxış: test fazası deyil
 
     def test_requested_classes(self):
         self.assertEqual(fake_mvn.requested_classes(["test", '-Dtest="BreathingExerciseTest"']), ["BreathingExerciseTest"])

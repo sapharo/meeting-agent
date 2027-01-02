@@ -222,7 +222,6 @@ async function consumeGate($: $): Promise<boolean> {
 }
 
 const dirName = (path: string) => path.slice(0, Math.max(path.lastIndexOf('/'), 0))
-const baseNameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1)
 
 /**
  * `base/<id>/<leaf>` qovluğunun real yolu, yalnız `<id>` və `<leaf>` symlink deyilsə: real yol
@@ -239,21 +238,26 @@ async function ownDir($: $, base: string, id: string, leaf: string): Promise<str
  * `$.session.info()`-nun verdiyi dəqiq yollardan hesablanır:
  * - `<projects>/<layihə>/<id>.jsonl` -> `<projects>/<layihə>/<id>/tool-results`: uzun alət çıxışı
  *   (Bash nəticəsindəki persistedOutputPath);
- * - `<temp>/<id>/scratchpad` -> `<temp>/<id>/tasks`: arxa plan tapşırıqlarının çıxışı. Yalnız
- *   scratchpad-ın qovluğu sessiyanın id-si ilə adlanırsa: ortaq qovluq başqa sessiyaları da açardı.
+ * - `<baza>/<qovluq>/<id>/tasks`: arxa plan tapşırıqlarının çıxışı. `<baza>` scratchpad-dan 3 səviyyə
+ *   yuxarıdır (`<temp>/claude`). İnteraktiv rejimdə scratchpad `<temp>/claude/<hash>/<id>/scratchpad`,
+ *   `claude -p`-də isə `<temp>/claude/s/<n>/scratchpad`, tasks hər ikisində `<temp>/claude/<hash>/<id>/tasks`
+ *   (2.1.358, eval 2026-12-29). Qovluq sessiyanın id-si ilə adlanmalıdır: ortaq qovluq başqa sessiyaları
+ *   da açardı. Yol oxunan faylın real yolundan hesablanır.
  * Model onları Read ilə oxuyur, məsələn uzun `mvn test` çıxışını. Transkriptin özü, başqa sessiyalar
  * və symlink ilə kənara aparan qovluqlar daxil deyil.
  */
-async function sessionOutputDirs($: $): Promise<string[]> {
+async function sessionOutputDirs($: $, real: string): Promise<string[]> {
   const { transcriptPath, scratchpadDir } = await $.session.info()
   const transcript = normalize(transcriptPath)
   const match = /^(.+)\/([^/]+)\.jsonl$/i.exec(transcript)
   if (match === null) return []
   const [, projectDir = '', id = ''] = match
   const candidates = [ownDir($, projectDir, id, 'tool-results')]
-  const sessionTemp = scratchpadDir === undefined ? '' : dirName(normalize(scratchpadDir))
-  const tempName = baseNameOf(sessionTemp)
-  if (sessionTemp !== '' && tempName === id) candidates.push(ownDir($, dirName(sessionTemp), tempName, 'tasks'))
+  const base = scratchpadDir === undefined ? '' : dirName(dirName(dirName(normalize(scratchpadDir))))
+  const realBase = base === '' ? undefined : await placed($, base)
+  // <hash> oxunan faylın yolundan götürülür; id və tasks-ı ownDir yoxlayır, faylın içində olmasını isInside
+  const hash = realBase === undefined ? '' : (relativeInside(real, realBase) ?? '').split('/')[0] ?? ''
+  if (hash !== '') candidates.push(ownDir($, base, `${hash}/${id}`, 'tasks'))
   return (await Promise.all(candidates)).filter((dir): dir is string => dir !== undefined)
 }
 
@@ -267,7 +271,7 @@ async function inReadableArea($: $, real: string, agentId: string | undefined): 
   const root = await projectRoot($)
   if (root !== undefined && isInside(real, root)) return true
   if (await isExecutor($, agentId)) return false
-  return (await sessionOutputDirs($)).some(dir => isInside(real, dir))
+  return (await sessionOutputDirs($, real)).some(dir => isInside(real, dir))
 }
 
 const OUTSIDE = 'QA rejimində layihə qovluğundan kənar oxunmur və axtarılmır'

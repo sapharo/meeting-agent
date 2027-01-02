@@ -19,6 +19,13 @@ Format: hər buraxılış üçün nə dəyişdi, xüsusilə **davranış dəyiş
 - 0.5.21 (sessiyadan kənar vəd yoxdur): [2026-12-23-qa-agent-0.5.21.md](docs/changes/2026-12-23-qa-agent-0.5.21.md)
 - CI Windows job-ları, `fake_mvn` kodlaşması (plugin-ə getmir): [2026-12-29-ci-windows-encoding.md](docs/changes/2026-12-29-ci-windows-encoding.md)
 - 0.5.22 (`qa_detect`: `combine.*` atributları; böyük hərflə `TƏSDİQ`; `test_no_email` təcridi): [2026-12-29-qa-agent-0.5.22.md](docs/changes/2026-12-29-qa-agent-0.5.22.md)
+- 0.5.18–0.5.22 davranış eval-ları, saxta `mvn`-də `test-compile`/`gauge:execute` (plugin-ə getmir): [2026-12-29-evals-0.5.18-0.5.22.md](docs/changes/2026-12-29-evals-0.5.18-0.5.22.md)
+- 0.5.23 (`claude -p`-də arxa plan çıxışı oxunur; runner arxa plan işini gözləyir): [2027-01-02-qa-agent-0.5.23.md](docs/changes/2027-01-02-qa-agent-0.5.23.md)
+
+## 0.5.23 (2027-01-02)
+
+**Davranış dəyişikliyi** (QA rejimində oxuma istisnası)
+- `claude -p` (avtomatik rejim) sessiyasında agent arxa planda işləyən testin çıxışını (`<temp>/claude/<qovluq>/<id>/tasks`) oxuya bilir. Yalnız bu sessiyanın öz id-li qovluğu açılır, başqa sessiyalar və symlink ilə kənara çıxmaq əvvəlki kimi rədd olunur. **Əvvəl** `-p`-də scratchpad başqa qovluqda olduğu üçün istisna işləmirdi və oxuma rədd olunurdu. İnteraktiv rejimdə (terminal, VS Code) davranış dəyişməyib.
 
 ## 0.5.22 (2026-12-29)
 

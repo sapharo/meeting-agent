@@ -413,6 +413,12 @@ class Session:
     yalnız onun əks-sədasından sonrakı `result`-u həmin növbənin cavabı sayır. Arxa plan tapşırığı
     bitəndə Claude Code özü yeni növbə başladır (`task_notification`); onun alət çağırışları və cavabı
     tapşırığı başladan əvvəlki növbəyə yazılır. Bu olmasa, cavablar bir növbə sürüşürdü (eval 2026-12-10).
+
+    Arxa plan işi (`task_started`) davam edirsə, runner növbəti mesajı göndərmir: iş bitənə
+    (`task_notification`) və onun növbəsinin cavabı gələnə qədər gözləyir, insan da test bitənə qədər
+    gözləyir. Əks halda bildiriş növbəti mesajın növbəsinə qarışırdı və agent ikisinə bir cavab verirdi
+    (eval 2026-12-23). Bildiriş növbə gedərkən gəlibsə, CLI onu həmin növbəyə `<task-notification>`
+    mesajı kimi qatır və ayrıca cavab olmur (2.1.358).
     """
 
     def __init__(self, repo: Path, env: dict, raw_log, model: str | None, cmd: list[str] | None = None):
@@ -435,6 +441,8 @@ class Session:
         threading.Thread(target=self._read, daemon=True).start()
         self.init: dict | None = None
         self.by_id: dict[str, ToolCall] = {}
+        self.running: set[str] = set()  # başlayıb, hələ bitməyən arxa plan işləri
+        self.unanswered = False  # bildiriş gəlib, onun cavabı hələ yox
 
     def _read(self):
         for line in self.proc.stdout:
@@ -453,7 +461,18 @@ class Session:
             except json.JSONDecodeError:
                 continue
 
+    def _track_background(self, msg: dict) -> None:
+        kind, subtype = msg.get("type"), msg.get("subtype")
+        if kind == "system" and subtype == "task_started" and msg.get("task_id"):
+            self.running.add(msg["task_id"])
+        elif kind == "system" and subtype == "task_notification":
+            self.running.discard(msg.get("task_id"))
+            self.unanswered = True
+        elif kind == "user" and "<task-notification>" in str(msg.get("message", {}).get("content")):
+            self.unanswered = False  # növbəyə qatıldı: ayrıca cavab gəlməyəcək
+
     def _record(self, msg: dict, turn: int, t: Transcript) -> None:
+        self._track_background(msg)
         kind = msg.get("type")
         if kind == "system" and msg.get("subtype") == "init" and self.init is None:
             self.init = msg
@@ -495,12 +514,18 @@ class Session:
                 mine = True
                 continue
             owner = turn if mine else max(turn - 1, 1)
+            answered = mine and turn in t.replies  # bu növbənin öz cavabı artıq gəlib
             self._record(msg, owner, t)
             if msg.get("type") == "result":
-                if mine:
+                if mine and not answered:
                     t.replies[turn] = msg.get("result") or ""
-                    return
-                t.background_replies.setdefault(owner, []).append(msg.get("result") or "")
+                else:
+                    # bildirişin növbəsinin cavabı; növbənin öz cavabı gözləməni bitirmir (2.1.358-də
+                    # bildiriş öz cavabdan əvvəl gələ, onun növbəsi isə sonra başlaya bilir)
+                    self.unanswered = False
+                    t.background_replies.setdefault(owner, []).append(msg.get("result") or "")
+            if mine and turn in t.replies and not self.running and not self.unanswered:
+                return
 
     def drain(self, turn: int, t: Transcript, quiet: float) -> None:
         """Son növbədən sonra: arxa plan tapşırıqlarının növbələri bitənə qədər (quiet san sakitlik)."""

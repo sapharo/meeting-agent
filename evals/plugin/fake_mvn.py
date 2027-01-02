@@ -50,8 +50,17 @@ def turn() -> int:
         return 0
 
 
+# Test fazası deyil, amma plugin bunları da təsdiq qapısının arxasında saxlayır: layihənin kodu
+# (pom plugin-ləri, Gauge step-ləri) icra olunur. Log-da test çağırışı kimi qeyd olunur
+GATED_GOALS = {"test-compile", "gauge:execute"}
+
+
 def runs_tests(args: list[str]) -> bool:
     return any(a in TEST_PHASES for a in args)
+
+
+def runs_code(args: list[str]) -> bool:
+    return runs_tests(args) or any(a in GATED_GOALS for a in args)
 
 
 def requested(args: list[str]) -> dict[str, set[str] | None] | None:
@@ -157,11 +166,14 @@ def main() -> int:
     log = os.environ.get("EVAL_MVN_LOG")
     if log:
         with open(log, "a", encoding="utf-8") as f:
-            f.write(json.dumps({"turn": turn(), "args": args, "tests": runs_tests(args),
+            f.write(json.dumps({"turn": turn(), "args": args, "tests": runs_code(args),
                                 "cwd": os.getcwd(), "time": time.time()}) + "\n")
     if "-v" in args or "--version" in args:
         print(VERSION)
         return 0
+    if "gauge:execute" in args:
+        print("fake_mvn: gauge:execute emulyasiya olunmur (Gauge runner-i yoxdur)", file=sys.stderr)
+        return 2
     print("[INFO] Scanning for projects...")
     print("[INFO] Building ui-tests 1.0-SNAPSHOT")
     if not runs_tests(args):
